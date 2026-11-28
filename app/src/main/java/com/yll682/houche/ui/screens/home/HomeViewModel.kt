@@ -86,7 +86,10 @@ class HomeViewModel(
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
                     // 定位失败保留已有城市与内容；用户仍可手动选城或再次定位。
-                    if (generation == liveGeneration) update(data)
+                    if (generation == liveGeneration) {
+                        graph.autoCity.apply(check, null)
+                        update(data)
+                    }
                     return@launch
                 }
                 currentCoroutineContext().ensureActive()
@@ -98,10 +101,7 @@ class HomeViewModel(
                     else repo.resolveCity(graph.cities, graph.cityCentroids, position.lat, position.lng, city.key, position.accuracy)
                 currentCoroutineContext().ensureActive()
                 if (generation != liveGeneration) return@launch
-                if (resolution.located && graph.autoCity.apply(check, resolution.city)) {
-                    update(data.copy(position = position, permissionDenied = false))
-                    return@launch
-                }
+                graph.autoCity.apply(check, resolution.city.takeIf { resolution.located })
                 update(data.copy(position = position, permissionDenied = false, cityResolved = resolution.located && resolution.city.key == city.key))
                 val stops = repo.nearby(city, position.lat, position.lng)
                 currentCoroutineContext().ensureActive()

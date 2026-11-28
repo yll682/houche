@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yll682.houche.R
 import com.yll682.houche.core.*
+import com.yll682.houche.data.CitySuggestion
 import com.yll682.houche.ui.*
 import com.yll682.houche.ui.components.*
 import com.yll682.houche.ui.theme.Capsule
@@ -37,7 +38,10 @@ import com.yll682.houche.ui.theme.HeaderTop
     modifier: Modifier = Modifier,
     metroContent: @Composable () -> Unit = {},
     settingsContent: @Composable () -> Unit = {},
-    refresh: () -> Unit = locate
+    refresh: () -> Unit = locate,
+    suggestion: CitySuggestion? = null,
+    acceptSuggestion: (CitySuggestion) -> Unit = {},
+    ignoreSuggestion: (CitySuggestion) -> Unit = {}
 ) {
     val data = state.data ?: HomeData()
     val loading = state is UiState.Loading
@@ -84,32 +88,68 @@ import com.yll682.houche.ui.theme.HeaderTop
                             ) {
                                 if (segment == HomeTab.BUS) {
                                     item {
-                                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(Icons.Outlined.NearMe, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                                            Spacer(Modifier.width(6.dp))
-                                            // 定位结论只给一句：正在定位 / 已定位 / 已按定位城市查询 / 未识别回退。
-                                            val status = when {
-                                                loading -> R.string.locating
-                                                data.position == null -> R.string.nearby
-                                                data.position.fromLastKnown -> R.string.last_location
-                                                data.cityResolved -> R.string.location_city
-                                                else -> R.string.location_fallback
-                                            }
-                                            Text(
-                                                stringResource(status),
-                                                Modifier.weight(1f),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            if (data.position == null) {
+                                        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                Icon(Icons.Outlined.NearMe, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                                Spacer(Modifier.width(6.dp))
+                                                // 定位结论只给一句：正在定位 / 已定位 / 已按定位城市查询 / 未识别回退。
+                                                val status = when {
+                                                    loading -> R.string.locating
+                                                    data.position == null -> R.string.nearby
+                                                    data.position.fromLastKnown -> R.string.last_location
+                                                    data.cityResolved -> R.string.location_city
+                                                    else -> R.string.location_fallback
+                                                }
                                                 Text(
-                                                    stringResource(if (granted && data.permissionDenied) R.string.open_settings else R.string.enable_location),
-                                                    Modifier.touch(stringResource(R.string.enable_location)).clickable { locate() }.padding(horizontal = 4.dp).wrapContentHeight(),
-                                                    style = MaterialTheme.typography.labelLarge,
-                                                    color = MaterialTheme.colorScheme.primary
+                                                    stringResource(status),
+                                                    Modifier.weight(1f),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
+                                                if (data.position == null) {
+                                                    Text(
+                                                        stringResource(if (granted && data.permissionDenied) R.string.open_settings else R.string.enable_location),
+                                                        Modifier.touch(stringResource(R.string.enable_location)).clickable { locate() }.padding(horizontal = 4.dp).wrapContentHeight(),
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
+                                            }
+                                            // 建议只属于仍在查看的城市；权限失效时也不展示旧建议。
+                                            if (suggestion != null && suggestion.city.key != city.key &&
+                                                suggestion.previous.key == city.key && granted && !data.permissionDenied
+                                            ) {
+                                                val acceptLabel = stringResource(R.string.city_switch_accept)
+                                                val ignoreLabel = stringResource(R.string.city_switch_ignore)
+                                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                    Text(
+                                                        stringResource(R.string.city_switch_hint, suggestion.city.name),
+                                                        Modifier.weight(1f),
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    // 按文字固有宽度收紧段落约束，同时保留至少 48dp 点击区。
+                                                    Text(
+                                                        acceptLabel,
+                                                        Modifier.widthIn(min = 48.dp).width(IntrinsicSize.Max).touch(acceptLabel).clickable { acceptSuggestion(suggestion) }
+                                                            .padding(horizontal = 4.dp).wrapContentHeight(),
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        maxLines = 1
+                                                    )
+                                                    Text(
+                                                        ignoreLabel,
+                                                        Modifier.widthIn(min = 48.dp).width(IntrinsicSize.Max).touch(ignoreLabel).clickable { ignoreSuggestion(suggestion) }
+                                                            .padding(horizontal = 4.dp).wrapContentHeight(),
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        maxLines = 1
+                                                    )
+                                                }
                                             }
                                         }
                                     }

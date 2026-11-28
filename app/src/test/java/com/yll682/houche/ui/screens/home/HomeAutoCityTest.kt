@@ -8,6 +8,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.yll682.houche.AppGraph
 import com.yll682.houche.RootViewModel
 import com.yll682.houche.core.*
+import com.yll682.houche.data.AutoCityController
 import com.yll682.houche.data.AutomaticCityChange
 import com.yll682.houche.data.Position
 import com.yll682.houche.ui.UiState
@@ -28,10 +29,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /** 真实 Home、Root 和资源；判城只依赖厦门、泉州两个点，公交 HTTP 全部由 MockEngine 接管。 */
 @RunWith(RobolectricTestRunner::class)
@@ -61,7 +64,11 @@ class HomeAutoCityTest {
         clients.forEach { it.close() }
     }
 
-    @Test fun `手选厦门后泉州新定位会切城通知Root刷新新首页并支持全局撤销`() {
+    @Test fun `手选厦门后三十分钟内不建议期满判城仅建议确认后通知Root刷新新首页并支持全局撤销`() {
+        val now = AtomicLong()
+        // AppGraph 未暴露时钟注入入口，只替换为注入单调时钟的真实协调器。
+        ReflectionHelpers.setField(graph, "autoCity", AutoCityController(graph.prefs, graph::setLocatedCity) { now.get() })
+        runBlocking { graph.autoCity.select(xiamen) }
         val root = keep("root", RootViewModel(graph))
         await { root.state.value.data?.city == xiamen }
         val server = Server()
@@ -71,17 +78,51 @@ class HomeAutoCityTest {
         val original = home(xiamen, repo, locate)
         val notice = nextChange()
 
-        val locating = original.locate(automatic = true)
-        await { locating.isCompleted && notice.isCompleted && root.state.value.data?.city == quanzhou }
+        now.set(TimeUnit.MINUTES.toNanos(30) - 1)
+        val suppressed = original.locate(automatic = true)
+        await { suppressed.isCompleted && original.state.value.data!!.hasMetro }
 
+        assertEquals(xiamen.key, currentKey())
+        assertEquals(xiamen, root.state.value.data!!.city)
+        assertEquals(quanzhou, graph.locatedCity.value)
+        assertEquals(quanzhouPosition, original.state.value.data!!.position)
+        assertFalse(original.state.value.data!!.cityResolved)
+        assertNull("手选后三十分钟内即使判出泉州也不能提出建议", graph.autoCity.pendingSuggestion.value)
+        assertNull(graph.autoCity.pendingNotice.value)
+        assertFalse("抑制期内判城不能发出已换城事件", notice.isCompleted)
+        assertEquals("抑制期内确实完成泉州 106 判城", listOf(quanzhou.name), server.nearbyCities.toList())
+        assertEquals("首页继续按手选的厦门查询附近站点", listOf("nearestExactStation"), server.nativePaths.toList())
+
+        now.incrementAndGet()
+        assertNull("抑制到期本身不能自动挂回建议", graph.autoCity.pendingSuggestion.value)
+        // 主动定位绕过三十秒坐标缓存，验证到期后的新定位只产生建议。
+        val locating = original.locate()
+        await { locating.isCompleted }
+
+        val suggestion = checkNotNull(graph.autoCity.pendingSuggestion.value)
+        assertEquals(xiamen, suggestion.previous)
+        assertEquals(quanzhou, suggestion.city)
+        assertEquals(xiamen.key, currentKey())
+        assertEquals(xiamen, root.state.value.data!!.city)
+        assertEquals(quanzhou, graph.locatedCity.value)
+        assertEquals(quanzhouPosition, original.state.value.data!!.position)
+        assertFalse(original.state.value.data!!.cityResolved)
+        assertTrue("确认前仍展示厦门附近站点查询的空结果", original.state.value.data!!.stations.isEmpty())
+        assertEquals("抑制到期后确实再次取得新定位", 2, locations.get())
+        assertNull("仅有建议时不能发布已换城通知", graph.autoCity.pendingNotice.value)
+        assertFalse("用户确认前不能发出已换城事件", notice.isCompleted)
+        assertFalse(original.state.value is UiState.Error)
+
+        val accept = graph.acceptCitySuggestion(suggestion)
+        await { accept.isCompleted && notice.isCompleted && root.state.value.data?.city == quanzhou }
+
+        assertFalse(accept.isCancelled)
         val change = runBlocking { notice.await() }
         assertEquals(xiamen, change.previous)
         assertEquals(quanzhou, change.city)
+        assertSame(change, graph.autoCity.pendingNotice.value)
+        assertNull(graph.autoCity.pendingSuggestion.value)
         assertEquals(quanzhou.key, currentKey())
-        assertEquals(quanzhou, graph.locatedCity.value)
-        assertEquals(quanzhouPosition, original.state.value.data!!.position)
-        assertTrue("旧首页等待 Root 按新城市重建，不查询厦门附近站点", original.state.value.data!!.stations.isEmpty())
-        assertTrue(server.nativePaths.isEmpty())
 
         val newCity = checkNotNull(root.state.value.data!!.city)
         val refreshed = home(newCity, repo, locate)
@@ -93,15 +134,21 @@ class HomeAutoCityTest {
         assertEquals("泉州定位站", refreshed.state.value.data!!.stations.single().name)
         assertEquals("54", refreshed.state.value.data!!.arrivals.getValue(0).single().name)
         assertEquals(quanzhouPosition, refreshed.state.value.data!!.position)
+        assertTrue(refreshed.state.value.data!!.cityResolved)
         assertFalse("新城市首页不继承厦门地铁入口", refreshed.state.value.data!!.hasMetro)
-        assertEquals("新城首页复用三十秒坐标，避免重建后重复定位", 1, locations.get())
+        assertEquals("新城首页复用最后一次定位的三十秒坐标，避免重建后重复定位", 2, locations.get())
         assertEquals("判城与新首页复用同一份原始 106 响应", listOf(quanzhou.name), server.nearbyCities.toList())
+        assertNull(graph.autoCity.pendingSuggestion.value)
         assertFalse(unexpected.isCompleted)
         assertFalse(refreshed.state.value is UiState.Error)
 
         val undo = graph.undoAutomaticCity(change)
         await { undo.isCompleted && root.state.value.data?.city == xiamen }
+        assertFalse(undo.isCancelled)
         assertEquals(xiamen.key, currentKey())
+        assertEquals("撤销保留实际定位城市", quanzhou, graph.locatedCity.value)
+        assertNull(graph.autoCity.pendingSuggestion.value)
+        assertNull(graph.autoCity.pendingNotice.value)
         assertFalse("撤销不产生另一条自动换城通知", unexpected.isCompleted)
     }
 
@@ -242,7 +289,7 @@ class HomeAutoCityTest {
         assertManualSelectionWins(xiamen)
     }
 
-    @Test fun `暂停挂起定位后手选别城再回厦门会发起新定位且旧结果不能写回`() {
+    @Test fun `暂停挂起定位后手选别城再回厦门会发起新定位但不换城不建议且旧结果不能写回`() {
         val manual = runBlocking { graph.cities.all().single { it.name == "漳州市" } }
         val gate = Gate()
         val locations = AtomicInteger()
@@ -259,6 +306,7 @@ class HomeAutoCityTest {
             await { gate.started.isCompleted }
             home.pauseLocation()
             assertTrue("暂停立即取消旧任务，即使底层定位尚未返回", old.isCancelled)
+            assertNull("旧定位未返回时没有可复用的共享坐标", graph.recentHomePosition())
             assertFalse(home.state.value is UiState.Loading)
             runBlocking {
                 graph.autoCity.select(manual)
@@ -268,31 +316,37 @@ class HomeAutoCityTest {
 
             val fresh = home.locate(automatic = true)
             assertNotSame("重新进入不能复用尚未返回的旧 Job", old, fresh)
-            await { fresh.isCompleted && notice.isCompleted }
+            await { fresh.isCompleted && home.state.value.data!!.hasMetro }
 
             assertEquals("尚无已完成的缓存位置，必须真正再次定位", 2, locations.get())
             assertFalse("旧定位仍被闸门挂起", old.isCompleted)
-            assertEquals(quanzhou.key, currentKey())
+            assertEquals("新定位不能覆盖手选的厦门", xiamen.key, currentKey())
             assertEquals(quanzhou, graph.locatedCity.value)
             assertEquals(quanzhouPosition, home.state.value.data!!.position)
             assertEquals(quanzhouPosition, graph.recentHomePosition())
+            assertFalse(home.state.value.data!!.cityResolved)
             assertEquals("新票据真正完成泉州 106 判城", listOf(quanzhou.name), server.nearbyCities.toList())
-            val change = runBlocking { notice.await() }
-            assertEquals(xiamen, change.previous)
-            assertEquals(quanzhou, change.city)
-            val settled = home.state.value.data
-            val unexpected = nextChange()
+            assertEquals("新定位仍按当前厦门查询附近站点", listOf("nearestExactStation"), server.nativePaths.toList())
+            assertNull("手选抑制期间新定位不能提出建议", graph.autoCity.pendingSuggestion.value)
+            assertNull(graph.autoCity.pendingNotice.value)
+            assertFalse("新定位只更新定位城市，不发布已换城事件", notice.isCompleted)
+            val settled = home.state.value
 
             gate.release.complete(Unit)
             await { old.isCompleted }
 
-            assertEquals(quanzhou.key, currentKey())
+            assertTrue("旧定位返回后仍然是已取消任务", old.isCancelled)
+            assertEquals(xiamen.key, currentKey())
             assertEquals(quanzhou, graph.locatedCity.value)
-            assertEquals("旧定位晚返回不能覆盖新首页", settled, home.state.value.data)
+            assertEquals("旧定位晚返回不能覆盖新首页状态与坐标", settled, home.state.value)
             assertEquals("旧定位晚返回也不能污染共享位置缓存", quanzhouPosition, graph.recentHomePosition())
+            assertEquals("旧结果作废后不能重新发起定位", 2, locations.get())
             assertEquals(listOf(quanzhou.name), server.nearbyCities.toList())
+            assertEquals("旧定位不能继续查询厦门站点", listOf("nearestExactStation"), server.nativePaths.toList())
+            assertNull("旧结果不能挂回换城建议", graph.autoCity.pendingSuggestion.value)
+            assertNull(graph.autoCity.pendingNotice.value)
             assertFalse(home.state.value is UiState.Error)
-            assertFalse(unexpected.isCompleted)
+            assertFalse("旧结果不能发布已换城事件", notice.isCompleted)
         } finally {
             gate.release.complete(Unit)
         }

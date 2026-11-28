@@ -35,6 +35,15 @@ class AppGraph(
     fun recentHomePosition(): Position? =
         homePosition?.takeIf { System.nanoTime() - it.first < 30_000_000_000L }?.second
     fun rememberHomePosition(position: Position) { homePosition = System.nanoTime() to position }
+    // 按钮提交属于进程作用域，首页因 city.key 重建时不会中断写入。
+    fun acceptCitySuggestion(suggestion: CitySuggestion) = scope.launch {
+        try { autoCity.accept(suggestion) }
+        catch (error: Exception) {
+            if (error is CancellationException) throw error
+            android.util.Log.w("Houche", "确认切换城市失败", error)
+        }
+    }
+    fun ignoreCitySuggestion(suggestion: CitySuggestion) = scope.launch { autoCity.ignore(suggestion) }
     fun undoAutomaticCity(change: AutomaticCityChange) = scope.launch {
         try { autoCity.undo(change) }
         catch (error: Exception) {

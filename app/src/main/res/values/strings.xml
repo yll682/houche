@@ -27,6 +27,10 @@
     <string name="last_location">最近位置</string>
     <string name="location_fallback">所选城市</string>
     <string name="location_city">定位城市</string>
+    <string name="city_switch_hint">检测到你在%1$s，要切过去吗？</string>
+    <string name="city_switch_accept">切换</string>
+    <string name="city_switch_ignore">忽略</string>
+    <string name="city_switched">已切换到%1$s</string>
     <string name="enable_location">开启定位</string>    <string name="no_stations">附近暂无站点</string>
     <string name="no_favorites">暂无收藏</string>
     <string name="favorite_lines">收藏线路</string>

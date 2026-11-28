@@ -239,21 +239,22 @@ class MainActivity : ComponentActivity() {
     val scope = rememberCoroutineScope()
     val bulletin = remember { BulletinCenter() }
     val pageLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    var automaticBulletin by remember { mutableStateOf<UndoBulletin?>(null) }
-    var automaticRevision by remember { mutableLongStateOf(-1L) }
+    var citySwitchBulletin by remember { mutableStateOf<UndoBulletin?>(null) }
+    var citySwitchRevision by remember { mutableLongStateOf(-1L) }
+    // 仅订阅用户确认后的换城通知，定位建议仍留在首页。
     LaunchedEffect(graph, pageLifecycle) {
         pageLifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             graph.autoCity.pendingNotice.collect { change ->
                 if (change == null) {
-                    if (bulletin.current === automaticBulletin) bulletin.dismiss()
-                    automaticBulletin = null
-                    automaticRevision = -1L
-                } else if (automaticRevision != change.revision || bulletin.current !== automaticBulletin || automaticBulletin == null) {
-                    bulletin.show("已自动切换到${change.city.name}",
+                    if (bulletin.current === citySwitchBulletin) bulletin.dismiss()
+                    citySwitchBulletin = null
+                    citySwitchRevision = -1L
+                } else if (citySwitchRevision != change.revision || bulletin.current !== citySwitchBulletin || citySwitchBulletin == null) {
+                    bulletin.show(context.getString(R.string.city_switched, change.city.name),
                         undo = { graph.undoAutomaticCity(change) },
                         commit = { graph.dismissAutomaticCityNotice(change) })
-                    automaticBulletin = bulletin.current
-                    automaticRevision = change.revision
+                    citySwitchBulletin = bulletin.current
+                    citySwitchRevision = change.revision
                 }
             }
         }

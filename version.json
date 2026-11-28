@@ -1,10 +1,10 @@
 {
-  "versionName": "2.7.0",
-  "versionCode": 40,
+  "versionName": "2.7.1",
+  "versionCode": 41,
   "released": "2026-11-28",
-  "notes": "这一版让定位真正管用：人到了别的城市，回到 App 会自动把当前城市切过去，顶部城市名、首页附近站点和到站时间一起换成新城市的数据。判城不靠猜——先用内置城市坐标表取最近几个候选，再让公交数据源确认这些坐标是不是真的在该城市，查不到就换下一个；三座都不覆盖就保持原城市不动。切城后弹一条提示并可一键撤销，五分钟内不因定位漂移反复横跳，手动选过城市后旧定位结果作废。定位失败、没授权、精度太差时一律保持原城市，不打扰用户。",
+  "notes": "这一版把「换城市自动切换」改回由你决定：定位识别到你不在当前城市时，首页给一行提示「检测到你在泉州市，要切过去吗？」加「切换／忽略」，不再替你自动切；只有你点「切换」才会换城市。同时修掉上一版的毛病——手动选的城市会被定位立刻拽回去，现在手动选城会作废在途定位并进入 30 分钟提示抑制期，刚切过城另有 5 分钟冷却，判不出城市、没权限、精度差时照旧什么都不做。",
   "downloads": {
-    "github": "https://github.com/yll682/houche/releases/download/v2.7.0/houche-v2.7.0.apk",
-    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.0/houche-v2.7.0.apk"
+    "github": "https://github.com/yll682/houche/releases/download/v2.7.1/houche-v2.7.1.apk",
+    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.1/houche-v2.7.1.apk"
   }
 }

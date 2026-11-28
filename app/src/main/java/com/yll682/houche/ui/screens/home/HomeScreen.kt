@@ -18,6 +18,7 @@ import com.yll682.houche.ui.screens.settings.SettingsViewModel
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val settingsState by settingsVm.state.collectAsStateWithLifecycle()
+    val suggestion by vm.graph.autoCity.pendingSuggestion.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     HomeContent(
@@ -42,6 +43,9 @@ import com.yll682.houche.ui.screens.settings.SettingsViewModel
                 // 下载交给系统浏览器：应用自己不做 APK 安装，也不持有任何凭证。
                 download = { url -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
             )
-        }
+        },
+        suggestion = suggestion,
+        acceptSuggestion = { vm.graph.acceptCitySuggestion(it) },
+        ignoreSuggestion = { vm.graph.ignoreCitySuggestion(it) }
     )
 }
