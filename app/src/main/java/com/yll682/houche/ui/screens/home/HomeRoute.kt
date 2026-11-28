@@ -37,11 +37,12 @@ import com.yll682.houche.ui.components.*
         granted = result.values.any { it }
         if (granted) vm.locate() else vm.denied()
     }
-    LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+    LifecycleResumeEffect(vm) {
         vm.refreshMetro()
         val now = permission()
-        if (now && (!granted || data.position == null)) vm.locate()
+        if (now) vm.locate(automatic = true)
         granted = now
+        onPauseOrDispose { vm.pauseLocation() }
     }
     fun locate() {
         vm.refreshMetro()

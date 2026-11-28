@@ -63,22 +63,43 @@ class HomeViewModel(
         }
     }
     fun denied() { update(data.copy(permissionDenied = true)) }
-    fun locate(): Job {
+    fun pauseLocation() {
+        liveGeneration++
+        locateJob?.cancel()
+        locateJob = null
+        if (mutable.value is UiState.Loading) update(data)
+    }
+    fun locate(automatic: Boolean = false): Job {
+        if (automatic && locateJob?.isActive == true) return locateJob!!
         val generation = ++liveGeneration
         locateJob?.cancel()
         return viewModelScope.launch {
             try {
                 mutable.value = UiState.Loading(data)
-                val position = locatePosition()
+                val check = graph.autoCity.begin(city) ?: run {
+                    update(data)
+                    return@launch
+                }
+                val reusedPosition = if (automatic) graph.recentHomePosition() else null
+                val position = try {
+                    reusedPosition ?: locatePosition()
+                } catch (error: Exception) {
+                    if (error is CancellationException) throw error
+                    // 定位失败保留已有城市与内容；用户仍可手动选城或再次定位。
+                    if (generation == liveGeneration) update(data)
+                    return@launch
+                }
                 currentCoroutineContext().ensureActive()
                 if (generation != liveGeneration) return@launch
+                if (reusedPosition == null) graph.rememberHomePosition(position)
                 val repo = repositoryProvider()
-                val resolution = repo.resolveCity(graph.cities, position.lat, position.lng, city.key)
+                // 系统缓存定位可能来自上次出行；继续显示附近站点，但不能据此跨城。
+                val resolution = if (position.fromLastKnown) CityResolution(city, false)
+                    else repo.resolveCity(graph.cities, graph.cityCentroids, position.lat, position.lng, city.key, position.accuracy)
                 currentCoroutineContext().ensureActive()
                 if (generation != liveGeneration) return@launch
-                if (resolution.located) graph.setLocatedCity(resolution.city)
-                if (graph.prefs.currentCityKey.first() == null && resolution.located && resolution.city.key != city.key) {
-                    graph.prefs.setCurrentCity(resolution.city.key)
+                if (resolution.located && graph.autoCity.apply(check, resolution.city)) {
+                    update(data.copy(position = position, permissionDenied = false))
                     return@launch
                 }
                 update(data.copy(position = position, permissionDenied = false, cityResolved = resolution.located && resolution.city.key == city.key))
@@ -90,7 +111,9 @@ class HomeViewModel(
                 refreshLiveUnlocked(generation)
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
-                if (generation == liveGeneration) report(error)
+                if (generation == liveGeneration) {
+                    if (automatic) update(data) else report(error)
+                }
             }
         }.also { locateJob = it }
     }

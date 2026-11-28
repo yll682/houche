@@ -24,11 +24,25 @@ class AppGraph(
     val locatedCity: kotlinx.coroutines.flow.StateFlow<City?> = located
     fun setLocatedCity(city: City) { located.value = city }
     val cities = Cities { app.assets.open("cities.json") }
+    val cityCentroids = CityCentroids { app.assets.open("city-centroids.json") }
     val metroRemote = MetroRemote()
     val metroRealtime = MetroRealtimeRemote()
     val prefs = Prefs(app)
+    val autoCity = AutoCityController(prefs, ::setLocatedCity)
     val location = LocationProvider(app)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var homePosition: Pair<Long, Position>? = null
+    fun recentHomePosition(): Position? =
+        homePosition?.takeIf { System.nanoTime() - it.first < 30_000_000_000L }?.second
+    fun rememberHomePosition(position: Position) { homePosition = System.nanoTime() to position }
+    fun undoAutomaticCity(change: AutomaticCityChange) = scope.launch {
+        try { autoCity.undo(change) }
+        catch (error: Exception) {
+            if (error is CancellationException) throw error
+            android.util.Log.w("Houche", "撤销自动选城失败", error)
+        }
+    }
+    fun dismissAutomaticCityNotice(change: AutomaticCityChange) = scope.launch { autoCity.dismissNotice(change) }
     // 进程级初始化，不在主线程读资源或 DataStore。
     private var pending = initialize()
     private fun initialize() = scope.async {

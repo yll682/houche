@@ -73,6 +73,16 @@ class Prefs(context: Context) {
         result[deviceKey]!!
     }
     suspend fun setCurrentCity(key: String) = io { store.edit { it[cityKey] = key }; Unit }
+    suspend fun compareAndSetCurrentCity(expected: String?, key: String): Boolean = io {
+        var changed = false
+        store.edit {
+            if (it[cityKey] == expected) {
+                it[cityKey] = key
+                changed = true
+            }
+        }
+        changed
+    }
     suspend fun toggleLine(value: SavedLine) = io {
         store.edit { prefs ->
             val current = decode<List<SavedLine>>(prefs[linesKey])

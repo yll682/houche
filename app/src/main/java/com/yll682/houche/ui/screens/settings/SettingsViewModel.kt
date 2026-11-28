@@ -8,6 +8,7 @@ import com.yll682.houche.core.RemoteRelease
 import com.yll682.houche.core.UpdateClient
 import com.yll682.houche.core.isNewer
 import com.yll682.houche.ui.StateViewModel
+import com.yll682.houche.ui.UiState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
@@ -39,7 +40,17 @@ class SettingsViewModel(private val graph: AppGraph, city: City) : StateViewMode
 
     init {
         action {
-            graph.repository().cacheEntries.collect { update(data.copy(cacheEntries = it)) }
+            graph.repository().cacheEntries.collect {
+                // 统计到达可能晚于地铁资料失败，不能用统计更新清除已有错误状态。
+                val old = mutable.value
+                val value = data.copy(cacheEntries = it)
+                mutable.value = when (old) {
+                    is UiState.Error -> old.copy(data = value)
+                    is UiState.Loading -> old.copy(data = value)
+                    is UiState.Empty -> old.copy(data = value)
+                    is UiState.Success -> old.copy(data = value)
+                }
+            }
         }
         action {
             val network = graph.metro.networkFor(city)

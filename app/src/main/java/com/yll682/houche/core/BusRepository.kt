@@ -86,12 +86,20 @@ class BusRepository(private val xmbus: XmbusClient, private val zsgj: ZsgjClient
         item.list("lineList").map { line(it, true) }
     ) else Station(item.s("name"), lat = item.d("lat"), lng = item.d("lon"), distance = item.d("dis")?.takeIf { it >= 0 }, sameNum = item.i("sameNum"))
 
-    suspend fun nearby(city: City, lat: Double, lng: Double): List<Station> = cached("nearby", city, lat, lng) {
+    // 判城与首页复用原始站点请求；判城不触发 CMD 115 线路补充。
+    private suspend fun nearbyStations(city: City, lat: Double, lng: Double): List<Station> = cached("nearbyStations", city, lat, lng) {
         coordinates(lat, lng)
-        val stations = if (city.isXiamen) xm("nearestExactStation", "lat" to lat, "lng" to lng, "num" to "8").items().map { station(it, true) }
+        val raw = if (city.isXiamen) xm("nearestExactStation", "lat" to lat, "lng" to lng, "num" to "8")
+        else pub(city, "106", "LAT" to lat, "LNG" to lng).field("data")
+        // 只有明确的空数组代表未覆盖；缺失或畸形响应不能让判城继续尝试其他城市。
+        if (raw !is JsonArray) throw BusException(BusException.Kind.UPSTREAM, "附近站点资料格式无效")
+        raw.map { station(it, city.isXiamen) }
+    }
+    suspend fun nearby(city: City, lat: Double, lng: Double): List<Station> = cached("nearby", city, lat, lng) {
+        val raw = nearbyStations(city, lat, lng)
+        val stations = if (city.isXiamen) raw
         else coroutineScope {
-            pub(city, "106", "LAT" to lat, "LNG" to lng).list("data").mapIndexed { index, item -> async {
-                val stop = station(item, false)
+            raw.mapIndexed { index, stop -> async {
                 if (index >= 3) stop else try { stop.copy(lines = publicLines(city, stop).map { line(it, false) }) }
                 catch (error: Exception) { val wrapped = failure(error, "站点线路查询失败"); stop.copy(linesError = wrapped.message) }
             } }.awaitAll()
@@ -317,14 +325,30 @@ class BusRepository(private val xmbus: XmbusClient, private val zsgj: ZsgjClient
                 raw.field("list"), raw.field("nextTime").text(), raw.field("special").text())
         }
     }
-    // 只识别厦门覆盖区；其余城市交由上次选择或默认值兜底，不猜测全国城市。
-    suspend fun resolveCity(cities: Cities, lat: Double, lng: Double, previousKey: String? = null): CityResolution {
+    suspend fun resolveCity(
+        cities: Cities, centroids: CityCentroids, lat: Double, lng: Double,
+        previousKey: String? = null, accuracy: Float? = null
+    ): CityResolution {
         val fallback = cities.defaultCity(previousKey)
-        val xiamen = cities.all().first { it.isXiamen }
+        // 超过 1km 的精度或无效精度不足以可靠判断跨城，保留当前城市且不发请求。
+        if (accuracy != null && (!accuracy.isFinite() || accuracy < 0f || accuracy > 1_000f)) return CityResolution(fallback, false)
         return try {
-            val nearest = nearby(xiamen, lat, lng).firstOrNull()?.distance
-            if (nearest != null && nearest <= 30_000) CityResolution(xiamen, true, "已按定位城市查询") else CityResolution(fallback, false)
-        } catch (error: Exception) { CityResolution(fallback, false, error = failure(error, "定位城市查询失败").message) }
+            coordinates(lat, lng)
+            // 厦门与泉州市中心约相距 70km；中心距离只用于取最近三个候选，不能直接判城。
+            for (city in centroids.candidates(cities.all(), lat, lng)) {
+                val nearest = nearbyStations(city, lat, lng).mapNotNull { station ->
+                    station.distance?.takeIf { it.isFinite() && it >= 0.0 }
+                }.minOrNull()
+                // 最近有效站点在 5km 内才视为上游确实覆盖当前位置；空或超距继续下一候选。
+                if (nearest != null && nearest <= 5_000.0) return CityResolution(city, true, "已按定位城市查询")
+            }
+            CityResolution(fallback, false)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            // 网络或资料异常立即结束判城，不因故障继续尝试并误切其他城市。
+            CityResolution(fallback, false)
+        }
     }
 }
 /**

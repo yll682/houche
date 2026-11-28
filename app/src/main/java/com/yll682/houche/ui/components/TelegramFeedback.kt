@@ -21,6 +21,9 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.*
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
@@ -46,8 +49,17 @@ val LocalBulletinCenter=staticCompositionLocalOf { BulletinCenter() }
     var displayed by remember { mutableStateOf<UndoBulletin?>(null) }
     SideEffect { if (current != null) displayed = current }
     val accessibility=LocalAccessibilityManager.current
-    LaunchedEffect(current?.id) {
-        if(current!=null) { delay(accessibility?.calculateRecommendedTimeoutMillis(5000L,containsText=true,containsIcons=true,containsControls=true)?:5000L);if(center.current?.id==current.id)center.dismiss() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(current?.id, lifecycle) {
+        if(current!=null) {
+            var remaining = accessibility?.calculateRecommendedTimeoutMillis(5000L,containsText=true,containsIcons=true,containsControls=true)?:5000L
+            // 撤销时间只累计前台可见时间，切到后台不能消耗掉用户的操作机会。
+            lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                val started = android.os.SystemClock.elapsedRealtime()
+                try { delay(remaining); if(center.current?.id==current.id)center.dismiss() }
+                finally { remaining = (remaining - (android.os.SystemClock.elapsedRealtime() - started)).coerceAtLeast(0L) }
+            }
+        }
     }
     AnimatedVisibility(current!=null,modifier=modifier,enter=slideInVertically(spring(dampingRatio=.8f,stiffness=400f)){it},exit=slideOutVertically(spring(dampingRatio=.8f,stiffness=400f)){it}) {
         val item=current ?: displayed ?:return@AnimatedVisibility

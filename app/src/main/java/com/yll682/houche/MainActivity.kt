@@ -182,7 +182,7 @@ class RootViewModel(val graph: AppGraph) : StateViewModel<RootData>(RootData()) 
             graph.prefs.currentCityKey.collect { update(RootData(all, graph.cities.defaultCity(it))) }
         }
     }
-    fun city(city: City, done: () -> Unit) = action { graph.prefs.setCurrentCity(city.key); done() }
+    fun city(city: City, done: () -> Unit) = action { graph.autoCity.select(city); done() }
 }
 @Composable inline fun <reified T : ViewModel> model(key: String? = null, crossinline create: () -> T): T = viewModel(key = key, factory = object : ViewModelProvider.Factory {
     override fun <M : ViewModel> create(modelClass: Class<M>): M { @Suppress("UNCHECKED_CAST") return create() as M }
@@ -238,6 +238,26 @@ class MainActivity : ComponentActivity() {
     val pageLayer = rememberGraphicsLayer()
     val scope = rememberCoroutineScope()
     val bulletin = remember { BulletinCenter() }
+    val pageLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var automaticBulletin by remember { mutableStateOf<UndoBulletin?>(null) }
+    var automaticRevision by remember { mutableLongStateOf(-1L) }
+    LaunchedEffect(graph, pageLifecycle) {
+        pageLifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            graph.autoCity.pendingNotice.collect { change ->
+                if (change == null) {
+                    if (bulletin.current === automaticBulletin) bulletin.dismiss()
+                    automaticBulletin = null
+                    automaticRevision = -1L
+                } else if (automaticRevision != change.revision || bulletin.current !== automaticBulletin || automaticBulletin == null) {
+                    bulletin.show("已自动切换到${change.city.name}",
+                        undo = { graph.undoAutomaticCity(change) },
+                        commit = { graph.dismissAutomaticCityNotice(change) })
+                    automaticBulletin = bulletin.current
+                    automaticRevision = change.revision
+                }
+            }
+        }
+    }
     val backX = remember { Animatable(0f) }
     var pageWidth by remember { mutableIntStateOf(1) }
     var gesturePop by remember { mutableStateOf(false) }
@@ -246,7 +266,6 @@ class MainActivity : ComponentActivity() {
     var backGeneration by remember { mutableLongStateOf(0L) }
     var opening by remember { mutableStateOf(false) }
     var attached by remember { mutableStateOf(true) }
-    val pageLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(Unit) { onDispose { attached = false; backGeneration++ } }
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
     fun open(screen: Screen) {
