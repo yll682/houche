@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.core.app.ApplicationProvider
 import com.yll682.houche.core.City
 import com.yll682.houche.data.RefreshPolicy
 import com.yll682.houche.ui.UiState
@@ -190,7 +191,8 @@ class TelegramInteractionTest {
             compose.onNodeWithText("仅手动").assertIsDisplayed()
             compose.onNodeWithText("0 秒").assertDoesNotExist()
             compose.onNodeWithText("每 0 秒", substring = true).assertDoesNotExist()
-            compose.onNodeWithText("数据来自", substring = true).assertDoesNotExist()
+            val context = ApplicationProvider.getApplicationContext<android.app.Application>()
+            compose.onNodeWithText(context.getString(R.string.about_text)).assertIsDisplayed()
         } finally { RefreshPolicy.set(previous) }
     }
 }

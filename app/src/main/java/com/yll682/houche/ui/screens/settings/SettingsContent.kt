@@ -91,6 +91,11 @@ import com.yll682.houche.ui.components.*
             Column(Modifier.padding(16.dp)) {
                 Text(stringResource(R.string.about), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.about_text),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 if (data.metroNote.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
                     Text(

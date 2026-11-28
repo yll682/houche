@@ -1,10 +1,10 @@
 {
-  "versionName": "2.7.1",
-  "versionCode": 41,
-  "released": "2026-11-28",
-  "notes": "这一版把「换城市自动切换」改回由你决定：定位识别到你不在当前城市时，首页给一行提示「检测到你在泉州市，要切过去吗？」加「切换／忽略」，不再替你自动切；只有你点「切换」才会换城市。同时修掉上一版的毛病——手动选的城市会被定位立刻拽回去，现在手动选城会作废在途定位并进入 30 分钟提示抑制期，刚切过城另有 5 分钟冷却，判不出城市、没权限、精度差时照旧什么都不做。",
+  "versionName": "2.7.2",
+  "versionCode": 42,
+  "released": "2026-11-29",
+  "notes": "这一版修两处界面别扭：底部横幅常规停留从 5 秒缩到 3 秒（无障碍最多 4.5 秒），支持左右滑动超过约一半宽度关闭，退场改为 200 毫秒定长动画且消失瞬间内容与「撤销」按钮不再跳变；设置页「关于候车」在所有城市都会显示通用说明，不再只剩一个光秃秃的标题（地铁来源说明仍只在有地铁资料的城市显示）。",
   "downloads": {
-    "github": "https://github.com/yll682/houche/releases/download/v2.7.1/houche-v2.7.1.apk",
-    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.1/houche-v2.7.1.apk"
+    "github": "https://github.com/yll682/houche/releases/download/v2.7.2/houche-v2.7.2.apk",
+    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.2/houche-v2.7.2.apk"
   }
 }

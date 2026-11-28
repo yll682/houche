@@ -1,14 +1,13 @@
 package com.yll682.houche.ui.components
 
 import android.app.Application
-import android.os.Looper
-import android.os.SystemClock
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.AccessibilityManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -22,12 +21,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
-import java.util.concurrent.TimeUnit
 
-/** 同步推进 Compose 延时与 Android 单调时钟，验证真实横幅只消耗 RESUMED 时间。 */
+/** 将单调时钟注入为 Compose 测试时钟，验证横幅时长与前后台暂停。 */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "zh-rCN-w411dp-h891dp", application = Application::class)
 @LooperMode(LooperMode.Mode.PAUSED)
@@ -51,7 +48,7 @@ class BulletinLifecycleTest {
         show(Lifecycle.State.RESUMED)
         compose.onNodeWithText(message).assertIsDisplayed()
         val notice = compose.runOnIdle { checkNotNull(center.current) }
-        advanceTime(2_000)
+        advanceTime(1_000)
 
         changeState(Lifecycle.State.CREATED)
         advanceTime(8_000)
@@ -61,20 +58,20 @@ class BulletinLifecycleTest {
         }
 
         changeState(Lifecycle.State.RESUMED)
-        advanceTime(2_000)
+        advanceTime(1_000)
         compose.onNodeWithText(message).assertIsDisplayed()
         compose.runOnIdle {
-            assertSame("恢复前台后尚未耗尽剩余三秒", notice, center.current)
+            assertSame("恢复前台后尚未耗尽剩余两秒", notice, center.current)
             assertEquals(0, committed)
         }
         advanceTime(1_100)
         compose.runOnIdle {
-            assertNull("累计前台超过五秒即消失，恢复时不能重置为另一个五秒", center.current)
+            assertNull("累计前台超过三秒即消失，恢复时不能重置为另一个三秒", center.current)
             assertEquals(1, committed)
         }
     }
 
-    @Test fun `只有STARTED时不消耗通知时间首次RESUMED后才开始五秒倒计时`() {
+    @Test fun `只有STARTED时不消耗通知时间首次RESUMED后才开始三秒倒计时`() {
         show(Lifecycle.State.STARTED)
         val notice = compose.runOnIdle { checkNotNull(center.current) }
 
@@ -84,9 +81,9 @@ class BulletinLifecycleTest {
             assertEquals(0, committed)
         }
         changeState(Lifecycle.State.RESUMED)
-        advanceTime(4_000)
+        advanceTime(2_000)
         compose.runOnIdle {
-            assertSame("前台未满五秒时仍有撤销机会", notice, center.current)
+            assertSame("前台未满三秒时仍有撤销机会", notice, center.current)
             assertEquals(0, committed)
         }
         advanceTime(1_100)
@@ -96,7 +93,60 @@ class BulletinLifecycleTest {
         }
     }
 
-    private fun show(state: Lifecycle.State) {
+    @Test fun `普通横幅在三秒附近结束且只提交一次`() {
+        show(Lifecycle.State.RESUMED)
+        advanceTime(2_850)
+        compose.runOnIdle {
+            assertNotNull("约 2.9 秒仍保留撤销机会", center.current)
+            assertEquals(0, committed)
+        }
+        advanceTime(200)
+        compose.runOnIdle {
+            assertNull("约 3.1 秒时结束而非继续停留五秒", center.current)
+            assertEquals(1, committed)
+        }
+        advanceTime(5_000)
+        compose.runOnIdle { assertEquals(1, committed) }
+    }
+
+    @Test fun `无障碍建议四秒时按建议延长`() {
+        show(Lifecycle.State.RESUMED, recommendedTimeout(4_000))
+        advanceTime(3_500)
+        compose.runOnIdle { assertNotNull(center.current) }
+        advanceTime(600)
+        compose.runOnIdle {
+            assertNull(center.current)
+            assertEquals(1, committed)
+        }
+    }
+
+    @Test fun `无障碍超长建议最多保留四点五秒`() {
+        show(Lifecycle.State.RESUMED, recommendedTimeout(Long.MAX_VALUE))
+        advanceTime(4_250)
+        compose.runOnIdle { assertNotNull(center.current) }
+        advanceTime(300)
+        compose.runOnIdle {
+            assertNull(center.current)
+            assertEquals(1, committed)
+        }
+    }
+
+    private fun recommendedTimeout(millis: Long) = object : AccessibilityManager {
+        override fun calculateRecommendedTimeoutMillis(
+            originalTimeoutMillis: Long,
+            containsIcons: Boolean,
+            containsText: Boolean,
+            containsControls: Boolean
+        ): Long {
+            assertEquals(3_000L, originalTimeoutMillis)
+            assertFalse(containsIcons)
+            assertTrue(containsText)
+            assertTrue(containsControls)
+            return millis
+        }
+    }
+
+    private fun show(state: Lifecycle.State, accessibility: AccessibilityManager? = null) {
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread {
             owner.lifecycle.currentState = state
@@ -105,10 +155,12 @@ class BulletinLifecycleTest {
         compose.setContent {
             CompositionLocalProvider(
                 LocalLifecycleOwner provides owner,
-                LocalAccessibilityManager provides null
+                LocalAccessibilityManager provides accessibility
             ) {
                 MaterialTheme {
-                    Box(Modifier.fillMaxSize()) { BulletinHost(center) }
+                    Box(Modifier.fillMaxSize()) {
+                        BulletinHost(center, elapsedRealtime = { compose.mainClock.currentTime })
+                    }
                 }
             }
         }
@@ -121,11 +173,7 @@ class BulletinLifecycleTest {
     }
 
     private fun advanceTime(millis: Long) {
-        val target = SystemClock.elapsedRealtime() + millis
         compose.mainClock.advanceTimeBy(millis)
-        // Compose 的测试时钟负责 delay；Robolectric 时钟负责横幅暂停时扣减已用时间。
-        val remaining = target - SystemClock.elapsedRealtime()
-        if (remaining > 0) shadowOf(Looper.getMainLooper()).idleFor(remaining, TimeUnit.MILLISECONDS)
         compose.waitForIdle()
     }
 }

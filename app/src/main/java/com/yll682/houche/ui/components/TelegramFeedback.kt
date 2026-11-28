@@ -19,11 +19,13 @@ import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.yll682.houche.R
 import kotlinx.coroutines.*
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
@@ -43,30 +45,151 @@ class UndoBulletin(val id:Long,val message:String,private val restore:()->Unit,p
 }
 val LocalBulletinCenter=staticCompositionLocalOf { BulletinCenter() }
 
-/** M25 spring stiffness/damping; avoids IME and navigation through host padding. */
-@Composable fun BulletinHost(center:BulletinCenter, modifier:Modifier=Modifier) {
+/** 横幅只累计前台时间，退场期间保留同一份内容与按钮样式。 */
+@Composable fun BulletinHost(
+    center: BulletinCenter,
+    modifier: Modifier = Modifier,
+    elapsedRealtime: () -> Long = { android.os.SystemClock.elapsedRealtime() }
+) {
     val current=center.current
-    var displayed by remember { mutableStateOf<UndoBulletin?>(null) }
-    SideEffect { if (current != null) displayed = current }
+    var displayed by remember { mutableStateOf(current) }
+    var exitDirection by remember { mutableIntStateOf(0) }
+    SideEffect {
+        if (current != null) {
+            displayed = current
+            exitDirection = 0
+        }
+    }
     val accessibility=LocalAccessibilityManager.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val clock by rememberUpdatedState(elapsedRealtime)
     LaunchedEffect(current?.id, lifecycle) {
         if(current!=null) {
-            var remaining = accessibility?.calculateRecommendedTimeoutMillis(5000L,containsText=true,containsIcons=true,containsControls=true)?:5000L
+            var remaining = (accessibility?.calculateRecommendedTimeoutMillis(
+                3000L, containsText = true, containsIcons = false, containsControls = true
+            ) ?: 3000L).coerceIn(3000L, 4500L)
             // 撤销时间只累计前台可见时间，切到后台不能消耗掉用户的操作机会。
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                val started = android.os.SystemClock.elapsedRealtime()
+                val started = clock()
                 try { delay(remaining); if(center.current?.id==current.id)center.dismiss() }
-                finally { remaining = (remaining - (android.os.SystemClock.elapsedRealtime() - started)).coerceAtLeast(0L) }
+                finally { remaining = (remaining - (clock() - started)).coerceAtLeast(0L) }
             }
         }
     }
-    AnimatedVisibility(current!=null,modifier=modifier,enter=slideInVertically(spring(dampingRatio=.8f,stiffness=400f)){it},exit=slideOutVertically(spring(dampingRatio=.8f,stiffness=400f)){it}) {
-        val item=current ?: displayed ?:return@AnimatedVisibility
-        Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.inverseSurface,shadowElevation=3.dp) {
-            Row(Modifier.fillMaxWidth().padding(start=16.dp,end=4.dp).heightIn(min=56.dp),verticalAlignment=Alignment.CenterVertically) {
-                Text(current?.message?:item.message,Modifier.weight(1f).padding(vertical=12.dp),style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.inverseOnSurface)
-                TextButton({ center.undo(center.current?.id?:item.id) }, enabled = current != null) { Text("撤销",color=MaterialTheme.colorScheme.inversePrimary) }
+    AnimatedVisibility(
+        current != null,
+        modifier = modifier,
+        enter = slideInVertically(tween(220, easing = TelegramDecelerate)) { it },
+        exit = if (exitDirection == 0) {
+            slideOutVertically(tween(200, easing = TelegramDecelerate)) { it }
+        } else {
+            slideOutHorizontally(tween(200, easing = TelegramDecelerate)) { it * exitDirection }
+        }
+    ) {
+        val item = displayed ?: return@AnimatedVisibility
+        key(item.id) {
+            BulletinCard(item, center) { direction ->
+                // 旧横幅退场或被替换后，任何迟到的手势都不能关掉新横幅。
+                if (center.current?.id == item.id) {
+                    exitDirection = direction
+                    center.dismiss()
+                    true
+                } else false
+            }
+        }
+    }
+}
+
+@Composable private fun BulletinCard(item: UndoBulletin, center: BulletinCenter, onDismiss: (Int) -> Boolean) {
+    var width by remember { mutableFloatStateOf(0f) }
+    val offset = remember { Animatable(0f) }
+    var fingerOffset by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val latestDismiss by rememberUpdatedState(onDismiss)
+    val closeLabel = stringResource(R.string.close)
+    Surface(
+        modifier = Modifier
+            .onSizeChanged { width = it.width.toFloat() }
+            .semantics { dismiss(closeLabel) { latestDismiss(0) } }
+            .pointerInput(item.id) {
+                val input = this
+                coroutineScope {
+                    val gestures = this
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        if (center.current?.id != item.id) return@awaitEachGesture
+                        val initialOffset = if (dragging) fingerOffset else offset.value
+                        val velocity = VelocityTracker().apply { addPosition(down.uptimeMillis, down.position) }
+                        fun move(change: PointerInputChange) {
+                            fingerOffset = (initialOffset + change.position.x - down.position.x).coerceIn(-width, width)
+                            velocity.addPosition(change.uptimeMillis, change.position)
+                            change.consume()
+                        }
+                        var verticalFirst = false
+                        // 在 Main 阶段的横向 slop 之前锁定首次越界方向，不消费垂直事件。
+                        val directionGuard = gestures.launch(start = CoroutineStart.UNDISPATCHED) {
+                            input.awaitPointerEventScope {
+                                var activeId = down.id
+                                var total = Offset.Zero
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == activeId } ?: break
+                                    if (!change.pressed) {
+                                        activeId = event.changes.firstOrNull { it.pressed }?.id ?: break
+                                        continue
+                                    }
+                                    total += change.position - change.previousPosition
+                                    if (max(abs(total.x), abs(total.y)) >= viewConfiguration.touchSlop) {
+                                        verticalFirst = abs(total.y) >= abs(total.x)
+                                        break
+                                    }
+                                }
+                            }
+                        }
+                        try {
+                            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, _ ->
+                                if (!verticalFirst) {
+                                    dragging = true
+                                    scope.launch { offset.stop() }
+                                    move(change)
+                                }
+                            }
+                            if (start != null) {
+                                val released = horizontalDrag(start.id) { move(it) }
+                                currentEvent.changes.firstOrNull { it.id == start.id }?.let {
+                                    velocity.addPosition(it.uptimeMillis, it.position)
+                                }
+                                val speed = velocity.calculateVelocity().x
+                                val shouldDismiss = released && (
+                                    swipeArmed(fingerOffset, width) ||
+                                        (abs(fingerOffset) > viewConfiguration.touchSlop &&
+                                            abs(speed) > 3500f && fingerOffset * speed > 0f)
+                                    )
+                                scope.launch {
+                                    // 先接住手指的最终位置，避免切换到动画值时闪回原点。
+                                    offset.snapTo(fingerOffset)
+                                    dragging = false
+                                    if (shouldDismiss) latestDismiss(if (fingerOffset < 0f) -1 else 1)
+                                    else offset.animateTo(0f, tween(200, easing = TelegramDecelerate))
+                                }
+                            }
+                        } finally {
+                            directionGuard.cancel()
+                        }
+                    }
+                }
+            }
+            // 手势坐标系留在固定外层，只有横幅的绘制内容随手指平移。
+            .graphicsLayer { translationX = if (dragging) fingerOffset else offset.value },
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.inverseSurface,
+        shadowElevation = 3.dp
+    ) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp).heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(item.message, Modifier.weight(1f).padding(vertical = 12.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.inverseOnSurface)
+            TextButton({ center.undo(item.id) }) {
+                Text(stringResource(R.string.undo), color = MaterialTheme.colorScheme.inversePrimary)
             }
         }
     }
