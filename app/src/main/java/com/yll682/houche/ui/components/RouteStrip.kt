@@ -117,9 +117,11 @@ fun RouteStrip(
                         }
                     }
                     // 竖排站名：整串一字一行，**不拆列**。名字越长，这一列只往上长。
+                    // 站名里带括号等符号时走慢路径：括号按纵书规范转 90°、归一成全角，
+                    // 不带符号的站名仍是一条 Text 画 \n 串（与改动前逐像素一致）。
                     val nameColor = if (active) primary else if (passed) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface
-                    Text(
-                        verticalStationName(stop.name),
+                    VerticalText(
+                        stop.name,
                         Modifier.clearAndSetSemantics {},
                         style = MaterialTheme.typography.labelMedium.copy(lineHeight = 18.sp),
                         textAlign = TextAlign.Center,

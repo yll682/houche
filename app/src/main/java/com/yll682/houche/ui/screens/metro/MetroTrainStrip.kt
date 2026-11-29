@@ -48,6 +48,7 @@ import com.yll682.houche.core.MetroLine
 import com.yll682.houche.core.MetroTrain
 import com.yll682.houche.core.MetroTransferTarget
 import com.yll682.houche.core.positionOf
+import com.yll682.houche.ui.components.VerticalColumn
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -277,9 +278,9 @@ internal fun MetroTrainStrip(
                             Modifier.offset(y = stackRoom + namesTop - hitTop).width(cell),
                             horizontalArrangement = Arrangement.spacedBy(StripNameColumnGap, Alignment.CenterHorizontally)
                         ) {
-                            verticalNameColumns(name).forEach { column ->
-                                Text(
-                                    column,
+                            verticalNameCellColumns(name).forEach { cells ->
+                                VerticalColumn(
+                                    cells,
                                     style = if (active) type.StripeNameSelected else type.StripeName,
                                     textAlign = TextAlign.Center,
                                     maxLines = 8

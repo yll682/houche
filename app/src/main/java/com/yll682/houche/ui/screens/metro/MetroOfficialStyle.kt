@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yll682.houche.core.MetroLine
+import com.yll682.houche.ui.components.VerticalCell
+import com.yll682.houche.ui.components.verticalCells
 import kotlin.math.ceil
 
 /**
@@ -422,6 +424,15 @@ internal fun rememberStripCell(line: MetroLine): Dp {
 internal fun verticalNameColumns(name: String): List<String> =
     name.codePoints().toArray().toList().chunked(StripNameMaxLines)
         .map { cps -> cps.joinToString("\n") { String(Character.toChars(it)) } }
+
+/**
+ * 站名竖排的**格子**：按码点拆开（emoji 等代理对不会被劈开），每 8 个字一列。
+ *
+ * 与 [verticalNameColumns] 的区别：这里给出每一格的**排法**——括号要归一成全角并顺时针转 90°，
+ * 句读挪到右上角。没有要变形的符号时，两者的分列结果完全一样（快路径一条 `Text` 画 `\n` 串）。
+ */
+internal fun verticalNameCellColumns(name: String): List<List<VerticalCell>> =
+    verticalCells(name).chunked(StripNameMaxLines)
 
 /** 多列站名之间的列距。 */
 internal val StripNameColumnGap = 3.dp
