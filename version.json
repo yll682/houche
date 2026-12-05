@@ -1,10 +1,10 @@
 {
-  "versionName": "2.7.4",
-  "versionCode": 44,
+  "versionName": "2.7.5",
+  "versionCode": 45,
   "released": "2026-12-05",
-  "notes": "这一版修返回手势的抢跑：上一次侧滑返回还在往外滑的时候又划一次，页面不会被硬拽回来，路由也不会跳错层。以前快速连划返回，线路详情页和候车页会来回闪，像是页面自己在打架；现在上一次返回一定会自己走完、把该退的一层退掉，中途挤进来的那一次返回会被吃掉（想连退两层，等上一次走完再划一次就行）。拖动跟手、身后那张上一页的静态快照、松手后 380 毫秒的滑出、取消后 320 毫秒的滑回，都跟以前一模一样。",
+  "notes": "这一版把侧滑返回改成 Twitter/X 那种「页面缩成圆角卡片跟着手指走」的效果。以前从屏幕边缘划回去，整页只是水平右移一点，页面保持满屏、没有圆角，手指上下动时页面也不动。现在当前页会缩成一张带圆角的浮层卡片（缩到 89%，圆角取系统窗口圆角），横向跟着手指走，从左边缘划就向右让、从右边缘划就向左让；手指上下移动时卡片也跟着轻轻上下走（阻尼 20%、最多 64dp）；底下那一页随着拖动从略微放大逐渐就位回原尺寸，遮罩随之变淡。松手提交 380 毫秒、划回去取消 320 毫秒的节奏不变，连续快速返回的保护也不变。",
   "downloads": {
-    "github": "https://github.com/yll682/houche/releases/download/v2.7.4/houche-v2.7.4.apk",
-    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.4/houche-v2.7.4.apk"
+    "github": "https://github.com/yll682/houche/releases/download/v2.7.5/houche-v2.7.5.apk",
+    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.5/houche-v2.7.5.apk"
   }
 }
