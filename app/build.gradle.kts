@@ -102,7 +102,10 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 android.testOptions.unitTests.all { test ->
     test.apply {
         classpath += bundledTestTools
-        systemProperty("screenshots.dir", rootProject.file("docs/screenshots").absolutePath)
+        val screenshotDir = System.getProperty("screenshots.dir")?.takeIf { it.isNotBlank() }
+        systemProperty("screenshots.dir", screenshotDir ?: rootProject.file("docs/screenshots").absolutePath)
+        // 既有截图保留默认目录；新增验收截图只在命令显式指定目录时运行。
+        systemProperty("screenshots.explicit", screenshotDir != null)
         systemProperty("live", System.getProperty("live", "false"))
         listOf("http.proxyHost", "http.proxyPort", "https.proxyHost", "https.proxyPort", "javax.net.ssl.trustStore").forEach { key ->
             System.getProperty(key)?.let { value -> systemProperty(key, value) }

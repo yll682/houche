@@ -1,22 +1,27 @@
 package com.yll682.houche
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.RoundedCorner
+import android.view.View
 import android.widget.Toast
 import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -27,6 +32,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.*
@@ -259,16 +265,41 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    val backX = remember { Animatable(0f) }
+    val backProgress = remember { Animatable(0f) }
     var pageWidth by remember { mutableIntStateOf(1) }
+    var backEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
+    var backTouchX by remember { mutableStateOf<Float?>(null) }
+    var backTouchY by remember { mutableFloatStateOf(0f) }
+    var backSettlement by remember { mutableStateOf<BackGestureSettlement?>(null) }
+    val view = LocalView.current
+    val fallbackCorner = with(density) { 32.dp.toPx() }
+    var backCorner by remember(view, fallbackCorner) { mutableFloatStateOf(fallbackCorner) }
+    DisposableEffect(view, fallbackCorner) {
+        fun updateCorner() {
+            backCorner = if (Build.VERSION.SDK_INT >= 31) {
+                val insets = view.rootWindowInsets
+                listOf(RoundedCorner.POSITION_TOP_LEFT, RoundedCorner.POSITION_TOP_RIGHT,
+                    RoundedCorner.POSITION_BOTTOM_LEFT, RoundedCorner.POSITION_BOTTOM_RIGHT)
+                    .mapNotNull { insets?.getRoundedCorner(it)?.radius?.toFloat() }
+                    .filter { it > 0f }.maxOrNull() ?: fallbackCorner
+            } else fallbackCorner
+        }
+        val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateCorner() }
+        view.addOnLayoutChangeListener(listener)
+        updateCorner()
+        onDispose { view.removeOnLayoutChangeListener(listener) }
+    }
     var gesturePop by remember { mutableStateOf(false) }
     var leaving by remember { mutableStateOf(false) }
-    // 返回位移只属于发起手势的那一页；栈顶一换，新页面不能带着旧位移出现。
+    // 返回变换只属于发起手势的那一页；栈顶一换，新页面不能带着旧卡片出现。
     var backOwner by remember { mutableStateOf<Any?>(null) }
     var backGeneration by remember { mutableLongStateOf(0L) }
     var opening by remember { mutableStateOf(false) }
     var attached by remember { mutableStateOf(true) }
     DisposableEffect(Unit) { onDispose { attached = false; backGeneration++ } }
+    val backTransform = if (navigation.stack.last() !== backOwner || backProgress.value <= 0f) BackGestureTransform()
+        else backSettlement?.at(backProgress.value) ?: predictiveBackTransform(
+            backProgress.value, backEdge, backTouchX, backTouchY, pageWidth.toFloat(), density.density, backCorner)
     val imeVisible = WindowInsets.ime.getBottom(density) > 0
     fun open(screen: Screen) {
         if (opening) return
@@ -280,25 +311,45 @@ class MainActivity : ComponentActivity() {
             } finally { opening = false }
         }
     }
-    PredictiveBackHandler(navigation.stack.size > 1 && !navigation.cityVisible && !imeVisible) { events ->
+    PredictiveBackGestureHandler(navigation.stack.size > 1 && !navigation.cityVisible && !imeVisible) { events ->
         // 退场期间开始的手势整次消费，避免它结束时又把下一页退掉。
-        if (leaving) { events.collect {}; return@PredictiveBackHandler }
+        if (leaving) { events.collect {}; return@PredictiveBackGestureHandler }
         val token = ++backGeneration
         val backEntry = navigation.stack.last()
         var hasProgress = false
+        var initialTouchX: Float? = null
+        var initialTouchY: Float? = null
+        var firstEvent = true
         backOwner = backEntry
+        backSettlement = null
         try {
+            backProgress.snapTo(0f)
             events.collect { event ->
                 hasProgress = hasProgress || event.progress > 0f
-                backX.snapTo(with(density) { 56.dp.toPx() } * CubicBezierEasing(0f,0f,0f,1f).transform(event.progress))
+                val x = event.touchX.takeIf { it.isFinite() }
+                val y = event.touchY.takeIf { it.isFinite() }
+                if (firstEvent) {
+                    initialTouchX = x
+                    initialTouchY = y
+                    firstEvent = false
+                }
+                backEdge = event.swipeEdge
+                backTouchX = initialTouchX?.let { start -> x?.minus(start) }
+                backTouchY = initialTouchY?.let { start -> y?.minus(start) } ?: 0f
+                backProgress.snapTo(event.progress.coerceIn(0f, 1f))
             }
-            if (token != backGeneration || navigation.stack.last() != backEntry) return@PredictiveBackHandler
+            if (token != backGeneration || navigation.stack.last() != backEntry) return@PredictiveBackGestureHandler
             if (hasProgress) {
                 // 新手势会取消手势协程；已提交的退场独立完成，才能保证 pop 不丢。
                 leaving = true
+                val start = predictiveBackTransform(backProgress.value, backEdge, backTouchX, backTouchY,
+                    pageWidth.toFloat(), density.density, backCorner)
+                // 以松手那一帧为起点，避免切到提交阶段时丢失真实 X/Y 而跳变。
+                backSettlement = BackGestureSettlement(backProgress.value, 2f, start,
+                    completeBackGestureTransform(start, 1f, backEdge, pageWidth.toFloat(), density.density))
                 scope.launch {
                     try {
-                        backX.animateTo(pageWidth + with(density) { 56.dp.toPx() }, tween(380, easing = TelegramQuint))
+                        backProgress.animateTo(2f, tween(380, easing = TelegramQuint))
                         if (token == backGeneration && navigation.stack.last() == backEntry) {
                             gesturePop = true
                             navigation.pop()
@@ -307,14 +358,22 @@ class MainActivity : ComponentActivity() {
                 }
             } else if (token == backGeneration && navigation.stack.last() == backEntry) navigation.pop()
         } catch (cancel: CancellationException) {
-            withContext(NonCancellable) { if (!leaving && token == backGeneration && attached && pageLifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) backX.animateTo(0f, tween(320, easing = TelegramQuint)) }
+            withContext(NonCancellable) {
+                if (!leaving && token == backGeneration && attached && pageLifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    val start = predictiveBackTransform(backProgress.value, backEdge, backTouchX, backTouchY,
+                        pageWidth.toFloat(), density.density, backCorner)
+                    // 冻结触摸映射后整体回弹，X/Y 也随同一个进度归零，末帧才不会跳回。
+                    backSettlement = BackGestureSettlement(backProgress.value, 0f, start, BackGestureTransform())
+                    backProgress.animateTo(0f, tween(320, easing = TelegramQuint))
+                }
+            }
         } finally {
-            if (!leaving && !gesturePop && token == backGeneration) withContext(NonCancellable) { backX.snapTo(0f) }
+            if (!leaving && !gesturePop && token == backGeneration) withContext(NonCancellable) { backProgress.snapTo(0f); backSettlement = null }
         }
     }
     LaunchedEffect(navigation.stack.last()) {
         backGeneration++
-        if (gesturePop) { backX.snapTo(0f); gesturePop = false }
+        if (gesturePop) { backProgress.snapTo(0f); backSettlement = null; gesturePop = false }
     }
     val exitMessage = stringResource(R.string.exit_again)
     var lastBack by remember { mutableLongStateOf(0L) }
@@ -333,18 +392,30 @@ class MainActivity : ComponentActivity() {
       Box(Modifier.fillMaxSize().onSizeChanged { pageWidth = it.width }) {
         if (city == null) Column(Modifier.safeDrawingPadding().padding(16.dp)) { StateFeedback(state) { root.load() } }
         else {
-            if (backX.value > 0f && navigation.stack.size > 1) {
+            if (navigation.stack.last() === backOwner && backProgress.value > 0f && navigation.stack.size > 1) {
                 navigation.stack[navigation.stack.lastIndex - 1].preview?.let { snapshot ->
-                    Image(snapshot, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
+                    Image(snapshot, null, Modifier.fillMaxSize().testTag("back-preview").graphicsLayer {
+                        scaleX = backTransform.backgroundScale
+                        scaleY = backTransform.backgroundScale
+                    }, contentScale = ContentScale.FillBounds)
                 }
+                Box(Modifier.fillMaxSize().testTag("back-scrim").background(Color.Black.copy(alpha = backTransform.scrimAlpha)))
             }
             AnimatedContent(navigation.stack.last(),
-                Modifier.fillMaxSize().testTag("page-container").graphicsLayer { translationX = if (navigation.stack.last() === backOwner) backX.value else 0f }.drawWithContent {
+                Modifier.fillMaxSize().testTag("page-container").semantics { this[BackGestureTransformKey] = backTransform }.graphicsLayer {
+                    scaleX = backTransform.scale
+                    scaleY = backTransform.scale
+                    translationX = backTransform.translationX
+                    translationY = backTransform.translationY
+                    alpha = backTransform.alpha
+                    shape = RoundedCornerShape(with(density) { backTransform.cornerRadius.toDp() })
+                    clip = backTransform.cornerRadius > 0f
+                }.drawWithContent {
                     if (drawContext.canvas.nativeCanvas.isHardwareAccelerated) {
                         // 仍录一份图层给「返回时露出的上一页」和导航栏取景，但屏幕上画的是实时内容，不是缓存帧。
                         pageLayer.record { this@drawWithContent.drawContent() }; drawContent()
                     } else drawContent()
-                }, transitionSpec = {
+                }.background(MaterialTheme.colorScheme.background), transitionSpec = {
                     when {
                         gesturePop -> EnterTransition.None togetherWith ExitTransition.None
                         targetState.order > initialState.order ->
