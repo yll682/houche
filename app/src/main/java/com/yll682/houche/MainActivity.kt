@@ -262,6 +262,7 @@ class MainActivity : ComponentActivity() {
     val backX = remember { Animatable(0f) }
     var pageWidth by remember { mutableIntStateOf(1) }
     var gesturePop by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf(false) }
     // 返回位移只属于发起手势的那一页；栈顶一换，新页面不能带着旧位移出现。
     var backOwner by remember { mutableStateOf<Any?>(null) }
     var backGeneration by remember { mutableLongStateOf(0L) }
@@ -280,6 +281,8 @@ class MainActivity : ComponentActivity() {
         }
     }
     PredictiveBackHandler(navigation.stack.size > 1 && !navigation.cityVisible && !imeVisible) { events ->
+        // 退场期间开始的手势整次消费，避免它结束时又把下一页退掉。
+        if (leaving) { events.collect {}; return@PredictiveBackHandler }
         val token = ++backGeneration
         val backEntry = navigation.stack.last()
         var hasProgress = false
@@ -291,14 +294,22 @@ class MainActivity : ComponentActivity() {
             }
             if (token != backGeneration || navigation.stack.last() != backEntry) return@PredictiveBackHandler
             if (hasProgress) {
-                backX.animateTo(pageWidth + with(density) { 56.dp.toPx() }, tween(380, easing = TelegramQuint))
-                gesturePop = true
-            }
-            if (token == backGeneration && navigation.stack.last() == backEntry) navigation.pop()
+                // 新手势会取消手势协程；已提交的退场独立完成，才能保证 pop 不丢。
+                leaving = true
+                scope.launch {
+                    try {
+                        backX.animateTo(pageWidth + with(density) { 56.dp.toPx() }, tween(380, easing = TelegramQuint))
+                        if (token == backGeneration && navigation.stack.last() == backEntry) {
+                            gesturePop = true
+                            navigation.pop()
+                        }
+                    } finally { leaving = false }
+                }
+            } else if (token == backGeneration && navigation.stack.last() == backEntry) navigation.pop()
         } catch (cancel: CancellationException) {
-            withContext(NonCancellable) { if (token == backGeneration && attached && pageLifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) backX.animateTo(0f, tween(320, easing = TelegramQuint)) }
+            withContext(NonCancellable) { if (!leaving && token == backGeneration && attached && pageLifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) backX.animateTo(0f, tween(320, easing = TelegramQuint)) }
         } finally {
-            if (!gesturePop && token == backGeneration) withContext(NonCancellable) { backX.snapTo(0f) }
+            if (!leaving && !gesturePop && token == backGeneration) withContext(NonCancellable) { backX.snapTo(0f) }
         }
     }
     LaunchedEffect(navigation.stack.last()) {
