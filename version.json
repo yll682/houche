@@ -1,10 +1,10 @@
 {
-  "versionName": "2.7.3",
-  "versionCode": 43,
-  "released": "2026-11-29",
-  "notes": "这一版修竖排站名里的括号：公交站名常带括号（如「南门兜站(地铁站)」），站序图上一个字一行竖着排，以前括号也跟着竖摆——又细又长一根小弧线浮在格子里，看着像渲染坏了；现在按中文竖排的规矩来，半角括号先归一成全角，再顺时针转 90°（开括号弧口朝下罩住后面的内容，闭括号弧口朝上托住前面的内容），句读（，。、）挪到字的右上角；站名里没有这些符号的老样子一个像素都没变，公交线路页、车辆页的站序图与地铁位置条一并修好。",
+  "versionName": "2.7.4",
+  "versionCode": 44,
+  "released": "2026-12-05",
+  "notes": "这一版修返回手势的抢跑：上一次侧滑返回还在往外滑的时候又划一次，页面不会被硬拽回来，路由也不会跳错层。以前快速连划返回，线路详情页和候车页会来回闪，像是页面自己在打架；现在上一次返回一定会自己走完、把该退的一层退掉，中途挤进来的那一次返回会被吃掉（想连退两层，等上一次走完再划一次就行）。拖动跟手、身后那张上一页的静态快照、松手后 380 毫秒的滑出、取消后 320 毫秒的滑回，都跟以前一模一样。",
   "downloads": {
-    "github": "https://github.com/yll682/houche/releases/download/v2.7.3/houche-v2.7.3.apk",
-    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.3/houche-v2.7.3.apk"
+    "github": "https://github.com/yll682/houche/releases/download/v2.7.4/houche-v2.7.4.apk",
+    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.4/houche-v2.7.4.apk"
   }
 }
