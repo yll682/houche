@@ -29,6 +29,7 @@ class LineViewModel(private val graph: AppGraph, val city: City, private val sum
         job = action {
             mutable.value = UiState.Loading(data)
             val route = graph.repository().lineDetail(city, summary.name, direction)
+            graph.rememberRoute(city, route)
             // 换方向时也按站名保留乘车站：新方向里还有这个站就继续选着，没有才清空。
             val previous = data.selected
             val selected = previous?.let { old -> route.stations.firstOrNull { it.name == old.name } }

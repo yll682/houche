@@ -61,4 +61,45 @@ class AppGraph(
     fun restoreSearches(snapshot: SearchRemoval): Deferred<Unit> = scope.async { prefs.restoreSearches(snapshot) }
     suspend fun repository(): BusRepository = pending.await()
     fun retryInitialization() { if (pending.isCancelled) pending = initialize() }
+
+    private data class RecentRouteKey(val cityKey: String, val routeId: String, val direction: String)
+
+    private val recentRoutesLock = Any()
+    private val recentRoutes = object : LinkedHashMap<RecentRouteKey, Route>(32, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<RecentRouteKey, Route>?) = size > MAX_RECENT_ROUTES
+    }
+
+    /** 记住近期打开过的完整线路，供深链复用；按城市隔离避免跨城混用。 */
+    fun rememberRoute(city: City, route: Route) {
+        if (city.key.isBlank() || route.id.isBlank() || route.direction.isBlank() || route.name.isBlank()) return
+        synchronized(recentRoutesLock) {
+            recentRoutes[RecentRouteKey(city.key, route.id, route.direction)] = route
+        }
+    }
+
+    /** 返回指定城市最近访问过的线路（最近使用的排在前面）。 */
+    fun recentRoutesForCity(cityKey: String): List<Route> = synchronized(recentRoutesLock) {
+        recentRoutes.entries.filter { it.key.cityKey == cityKey }.map { it.value }.asReversed()
+    }
+
+    private val screenPayloadsLock = Any()
+    private val screenPayloads = object : LinkedHashMap<String, Screen>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Screen>?) = size > MAX_SCREEN_PAYLOADS
+    }
+
+    /** 超大页面参数存入进程内存缓存，仅在 Intent 超过上限时由标识兜底取回完整对象。 */
+    fun putScreenPayload(screen: Screen): String = synchronized(screenPayloadsLock) {
+        val key = java.util.UUID.randomUUID().toString()
+        screenPayloads[key] = screen
+        key
+    }
+
+    fun getScreenPayload(key: String): Screen? = synchronized(screenPayloadsLock) {
+        screenPayloads[key]
+    }
+
+    private companion object {
+        const val MAX_RECENT_ROUTES = 32
+        const val MAX_SCREEN_PAYLOADS = 24
+    }
 }

@@ -25,12 +25,26 @@ import kotlin.math.*
 class SheetHost {
     var content by mutableStateOf<(@Composable () -> Unit)?>(null)
         private set
+    val hasSheet: Boolean get() = content != null
     private var owner: Any? = null
-    fun show(token: Any, ui: @Composable () -> Unit) { owner = token; content = ui }
-    fun hide(token: Any) { if (owner === token) { owner = null; content = null } }
+    private var onDismiss: (() -> Unit)? = null
+    fun show(token: Any, onDismiss: (() -> Unit)? = null, ui: @Composable () -> Unit) {
+        owner = token
+        this.onDismiss = onDismiss
+        content = ui
+    }
+    fun hide(token: Any) { if (owner === token) { owner = null; onDismiss = null; content = null } }
+    fun requestDismiss(): Boolean {
+        val action = onDismiss ?: return false
+        action()
+        return true
+    }
 }
 val LocalSheetHost = staticCompositionLocalOf<SheetHost?> { null }
-@Composable fun SheetHostLayer(host: SheetHost) { host.content?.invoke() }
+@Composable fun SheetHostLayer(host: SheetHost) {
+    androidx.activity.compose.BackHandler(enabled = host.hasSheet) { host.requestDismiss() }
+    host.content?.invoke()
+}
 
 internal fun sheetShouldReturn(y:Float,distance:Float,vy:Float,vx:Float=0f)=
     (y<distance && (vy<3500f || abs(vy)<abs(vx))) || (vy<0f && abs(vy)>=3500f)
@@ -74,7 +88,6 @@ internal fun sheetShouldReturn(y:Float,distance:Float,vy:Float,vx:Float=0f)=
         }
     }
     val ui: @Composable () -> Unit = {
-        androidx.activity.compose.BackHandler { close() }
         BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
             // 窗口铺满整屏（含状态栏）：面板最高到状态栏下方再留 16dp。
             val maxPanel = (maxHeight - WindowInsets.statusBars.asPaddingValues().calculateTopPadding() - 16.dp).coerceAtLeast(48.dp)
@@ -103,12 +116,13 @@ internal fun sheetShouldReturn(y:Float,distance:Float,vy:Float,vx:Float=0f)=
     val host = LocalSheetHost.current
     if (host != null) {
         val token = remember { Any() }
-        SideEffect { host.show(token, ui) }
+        SideEffect { host.show(token, onDismiss = { close() }, ui = ui) }
         DisposableEffect(token) { onDispose { host.hide(token) } }
     } else {
         Dialog(onDismissRequest={ close() },properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
             val window = (LocalView.current.parent as? DialogWindowProvider)?.window
             SideEffect { window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND) }
+            androidx.activity.compose.BackHandler { close() }
             ui()
         }
     }

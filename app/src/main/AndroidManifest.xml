@@ -64,6 +64,14 @@
                     android:pathPrefix="/share" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".PageActivity"
+            android:exported="false"
+            android:launchMode="standard"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Houche" />
     </application>
 
 </manifest>

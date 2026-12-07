@@ -13,6 +13,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -20,8 +22,6 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.yll682.houche.AppGraph
-import com.yll682.houche.PageEntry
-import com.yll682.houche.Screen
 import com.yll682.houche.model
 import com.yll682.houche.core.*
 import com.yll682.houche.data.Position
@@ -865,7 +865,7 @@ class ScreenshotTest {
         val graph = AppGraph(ApplicationProvider.getApplicationContext())
         val xiamen = kotlinx.coroutines.runBlocking { graph.cities.all().single { it.name == "厦门市" } }
         assertEquals("11", xiamen.key)
-        val entry = PageEntry(Screen.Home)
+        val entry = object : ViewModelStoreOwner { override val viewModelStore = ViewModelStore() }
         var homeVm: HomeViewModel? = null
         var settingsVm: SettingsViewModel? = null
         var segment by mutableIntStateOf(HomeTab.METRO)
