@@ -282,23 +282,12 @@ class MainActivity : ComponentActivity() {
     val city = data.city
     val navigation: NavigationState = viewModel()
     val context = LocalContext.current
-    val exitMessage = stringResource(R.string.exit_again)
-    var lastBack by remember { mutableLongStateOf(0L) }
 
     fun open(screen: Screen) {
         context.startActivity(PageActivity.createIntent(context, screen))
     }
 
     HoucheHostShell(graph) {
-        val hasSheet = LocalSheetHost.current?.hasSheet == true
-        BackHandler(!navigation.cityVisible && !hasSheet) {
-            if (navigation.segment != HomeTab.BUS) navigation.segment = HomeTab.BUS
-            else {
-                val now = SystemClock.elapsedRealtime()
-                if (lastBack != 0L && now - lastBack < 2000) exit()
-                else { lastBack = now; Toast.makeText(context, exitMessage, Toast.LENGTH_SHORT).show() }
-            }
-        }
         if (city == null) {
             Column(Modifier.safeDrawingPadding().padding(16.dp)) { StateFeedback(state) { root.load() } }
         } else {
