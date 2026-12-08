@@ -1,10 +1,10 @@
 {
-  "versionName": "2.7.6",
-  "versionCode": 46,
-  "released": "2026-12-07",
-  "notes": "这一版把二级页面（线路详情、站点详情、设置等）拆成独立 Activity（PageActivity）承载，由系统原生处理页面切换与返回手势。",
+  "versionName": "2.7.7",
+  "versionCode": 47,
+  "released": "2026-12-08",
+  "notes": "首页返回桌面不再拦截，也不需要再次返回才退出。",
   "downloads": {
-    "github": "https://github.com/yll682/houche/releases/download/v2.7.6/houche-v2.7.6.apk",
-    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.6/houche-v2.7.6.apk"
+    "github": "https://github.com/yll682/houche/releases/download/v2.7.7/houche-v2.7.7.apk",
+    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.7/houche-v2.7.7.apk"
   }
 }
