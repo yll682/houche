@@ -1,21 +1,25 @@
 package com.yll682.houche.ui
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DirectionsBus
-import androidx.compose.material.icons.filled.DirectionsBusFilled
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Subway
 import androidx.compose.material.icons.outlined.DirectionsBus
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Subway
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import com.yll682.houche.R
-import com.yll682.houche.ui.components.MetroBadgeBrand
-import com.yll682.houche.ui.components.MetroBadgeMono
+import com.yll682.houche.data.TabBarStylePolicy
+import com.yll682.houche.ui.components.BusTabFilledIcon
+import com.yll682.houche.ui.components.FavoritesTabFilledIcon
+import com.yll682.houche.ui.components.MetroTabIcon
+import com.yll682.houche.ui.components.SettingsTabFilledIcon
 
 // 统一页面索引，避免新增地铁页后导航与页面仍各自沿用旧的三页顺序。
 object HomeTab {
@@ -28,45 +32,70 @@ object HomeTab {
 
 data class HomeTabSpec(
     val label: String,
-    val outlined: ImageVector,
-    val filled: ImageVector,
-    // 图标自带品牌色时置 true。Icon 的 tint 会把整枚 vector 统一染色，
-    // 地铁徽标这种多色图形必须传 Color.Unspecified，否则蓝底/白 M/红 Λ 会糊成一个颜色。
-    val keepColors: Boolean = false
+    val unselected: @Composable (Color) -> Unit,
+    val selected: @Composable (Color) -> Unit
 )
 
-// 文案随组合读取资源，语言配置变化时导航标签也能同步更新。
+// 文案随组合读取资源，图标样式跟随设置与当前主题明暗实时切换。
 @Composable
-fun homeTabs(): List<HomeTabSpec> = listOf(
-    HomeTabSpec(
-        stringResource(R.string.bus),
-        Icons.Outlined.DirectionsBus,
-        // 选中态用同一枚巴士字形的 filled 版本：外轮廓与轮廓版一致，只是车身填实。
-        // Icons.Filled.DirectionsBus 是另一枚实心剪影，一选中就「换了辆车」，与另外三枚不一致。
-        Icons.Filled.DirectionsBusFilled
-    ),
-    HomeTabSpec(
-        stringResource(R.string.metro),
-        // 地铁 Tab 换成厦门地铁官方徽标（圆角方块 + 白色 M + 红色 Λ）：
-        // 未选中是灰白徽标，选中淡入品牌深蓝底 + 品牌红 Λ。
-        MetroBadgeMono,
-        MetroBadgeBrand,
-        keepColors = true
-    ),
-    HomeTabSpec(
-        stringResource(R.string.favorites),
-        Icons.Outlined.StarBorder,
-        Icons.Filled.Star
-    ),
-    HomeTabSpec(
-        stringResource(R.string.settings),
-        Icons.Outlined.Settings,
-        Icons.Filled.Settings
-    )
-)
+fun homeTabs(): List<HomeTabSpec> {
+    val glyph = TabBarStylePolicy.metroGlyph
+    val accent = TabBarStylePolicy.accent
+    // 依据当前 colorScheme 亮度判断深浅色，确保测试里直接传入 DarkColors 时也能正确匹配。
+    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-// 旧版地铁图标（Material 火车）没有删，还留在代码里备用。
-// 想把底栏地铁图标换回原来的火车：把上面地铁 Tab 的 outlined/filled 换成
-// Icons.Outlined.Subway / Icons.Filled.Subway，并把 keepColors 去掉即可。
+    return listOf(
+        HomeTabSpec(
+            label = stringResource(R.string.bus),
+            unselected = { color ->
+                Icon(Icons.Outlined.DirectionsBus, null, Modifier.fillMaxSize(), tint = color)
+            },
+            selected = { color ->
+                BusTabFilledIcon(accent = accent, color = color, darkTheme = darkTheme)
+            }
+        ),
+        HomeTabSpec(
+            label = stringResource(R.string.metro),
+            unselected = { color ->
+                MetroTabIcon(
+                    selected = false,
+                    glyph = glyph,
+                    accent = accent,
+                    color = color,
+                    darkTheme = darkTheme
+                )
+            },
+            selected = { color ->
+                MetroTabIcon(
+                    selected = true,
+                    glyph = glyph,
+                    accent = accent,
+                    color = color,
+                    darkTheme = darkTheme
+                )
+            }
+        ),
+        HomeTabSpec(
+            label = stringResource(R.string.favorites),
+            unselected = { color ->
+                Icon(Icons.Outlined.StarBorder, null, Modifier.fillMaxSize(), tint = color)
+            },
+            selected = { color ->
+                FavoritesTabFilledIcon(accent = accent, color = color, darkTheme = darkTheme)
+            }
+        ),
+        HomeTabSpec(
+            label = stringResource(R.string.settings),
+            unselected = { color ->
+                Icon(Icons.Outlined.Settings, null, Modifier.fillMaxSize(), tint = color)
+            },
+            selected = { color ->
+                SettingsTabFilledIcon(accent = accent, color = color, darkTheme = darkTheme)
+            }
+        )
+    )
+}
+
+// 旧版地铁图标（Material 火车）保留备用。
 @Suppress("unused")
 private val LegacyMetroIcons = Icons.Outlined.Subway to Icons.Filled.Subway

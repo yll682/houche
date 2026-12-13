@@ -11,6 +11,7 @@ class HoucheApp : Application() {
     override fun onCreate() {
         super.onCreate()
         RefreshPolicy.init(this)
+        TabBarStylePolicy.init(this)
         graph = AppGraph(this)
     }
 }

@@ -159,16 +159,10 @@ fun TelegramNavigation(selected: Int, select: (Int)->Unit, tabs: List<HomeTabSpe
 
 @Composable
 internal fun NavigationGlyph(spec:HomeTabSpec, progress:Float, color:Color) {
-    // 图标随页面定义传入，避免插入地铁页后索引错配；沿用同一进度保留轮廓到实心的交叉淡入。
-    // 居中是为了让自带颜色的徽标（20.dp）稳稳落在 24.dp 槽位正中；其余图标仍铺满槽位。
+    // 图标随页面定义传入，沿用同一进度保留未选中到选中态的交叉淡入。
     Box(Modifier.size(24.dp),contentAlignment=Alignment.Center) {
-        // 自带颜色的图标不能被 tint：Material3 的 Icon 在 tint != Color.Unspecified 时
-        // 会加 ColorFilter，把整枚 vector 染成一个颜色，徽标的多层配色就废了。
-        val tint=if(spec.keepColors) Color.Unspecified else color
-        // 徽标 20.dp，比 24.dp 槽位小一圈：实心方块的视觉重量比旁边的线稿图标大。
-        val glyph=if(spec.keepColors) Modifier.size(20.dp) else Modifier.matchParentSize()
-        androidx.compose.material3.Icon(spec.outlined,null,glyph.graphicsLayer { alpha=1f-progress },tint=tint)
-        androidx.compose.material3.Icon(spec.filled,null,glyph.graphicsLayer { alpha=progress },tint=tint)
+        Box(Modifier.matchParentSize().graphicsLayer { alpha=1f-progress }) { spec.unselected(color) }
+        Box(Modifier.matchParentSize().graphicsLayer { alpha=progress }) { spec.selected(color) }
     }
 }
 private fun Offset(x:Int,y:Int)=Offset(x.toFloat(),y.toFloat())

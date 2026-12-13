@@ -163,5 +163,23 @@
     <string name="refresh_interval_title">自动刷新间隔</string>
     <string name="refresh_interval_current">当前</string>
     <string name="refresh_manual">仅手动</string>
+    <string name="tab_bar_style">底栏图标样式</string>
+    <string name="tab_bar_style_title">底栏图标样式</string>
+    <string name="tab_bar_metro_section">地铁图标</string>
+    <string name="tab_bar_metro_outlined">空心描边</string>
+    <string name="tab_bar_metro_outlined_desc">未选中空心线稿，与旁边图标线重一致</string>
+    <string name="tab_bar_metro_filled">实心剪影</string>
+    <string name="tab_bar_metro_filled_desc">未选中无框实体剪影，辨识度更高</string>
+    <string name="tab_bar_accent_section">选中配色</string>
+    <string name="tab_bar_accent_subtle">克制点缀</string>
+    <string name="tab_bar_accent_subtle_desc">地铁亮厦门红 Λ，收藏金星，公交与设置微蓝点缀</string>
+    <string name="tab_bar_accent_mono">单色蓝</string>
+    <string name="tab_bar_accent_mono_desc">四个图标统一跟随主题蓝</string>
+    <string name="tab_bar_summary_outlined">空心</string>
+    <string name="tab_bar_summary_filled">实心</string>
+    <string name="tab_bar_summary_subtle">点缀</string>
+    <string name="tab_bar_summary_mono">单色</string>
+    <string name="tab_bar_preview_unselected">未选中</string>
+    <string name="tab_bar_preview_selected">选中</string>
     <string name="relocate">重新定位</string>
 </resources>

@@ -2,4 +2,22 @@
     <string name="cache_entries">%1$d entries</string>
     <string name="cache_cleared">Cleared</string>
     <string name="refresh_manual">Manual only</string>
+    <string name="tab_bar_style">Tab bar icons</string>
+    <string name="tab_bar_style_title">Tab bar icons</string>
+    <string name="tab_bar_metro_section">Metro icon</string>
+    <string name="tab_bar_metro_outlined">Outlined</string>
+    <string name="tab_bar_metro_outlined_desc">Line-art when unselected, matching sibling weight</string>
+    <string name="tab_bar_metro_filled">Silhouette</string>
+    <string name="tab_bar_metro_filled_desc">Borderless solid silhouette for quick recognition</string>
+    <string name="tab_bar_accent_section">Selected colors</string>
+    <string name="tab_bar_accent_subtle">Subtle accents</string>
+    <string name="tab_bar_accent_subtle_desc">Red Λ for Metro, gold star, ice-blue details</string>
+    <string name="tab_bar_accent_mono">Monochrome</string>
+    <string name="tab_bar_accent_mono_desc">All four icons follow theme blue</string>
+    <string name="tab_bar_summary_outlined">Outlined</string>
+    <string name="tab_bar_summary_filled">Solid</string>
+    <string name="tab_bar_summary_subtle">Accents</string>
+    <string name="tab_bar_summary_mono">Mono</string>
+    <string name="tab_bar_preview_unselected">Off</string>
+    <string name="tab_bar_preview_selected">On</string>
 </resources>

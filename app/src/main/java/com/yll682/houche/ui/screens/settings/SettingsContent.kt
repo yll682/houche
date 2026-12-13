@@ -13,10 +13,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import com.yll682.houche.ui.theme.Capsule
 import com.yll682.houche.R
+import com.yll682.houche.data.MetroTabGlyph
 import com.yll682.houche.data.RefreshPolicy
+import com.yll682.houche.data.TabBarAccent
+import com.yll682.houche.data.TabBarStylePolicy
 import com.yll682.houche.ui.UiState
 import com.yll682.houche.ui.components.*
 
@@ -37,6 +41,8 @@ import com.yll682.houche.ui.components.*
     LaunchedEffect(reselect) { if (reselect > 0) scroll.animateScrollTo(0) }
     var pickInterval by remember { mutableStateOf(false) }
     if (pickInterval) IntervalSheet { pickInterval = false }
+    var pickTabStyle by remember { mutableStateOf(false) }
+    if (pickTabStyle) TabBarStyleSheet { pickTabStyle = false }
     Column(
         modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -70,6 +76,13 @@ import com.yll682.houche.ui.components.*
                 title = stringResource(R.string.refresh_interval),
                 value = intervalLabel(RefreshPolicy.seconds),
                 onClick = { pickInterval = true }
+            )
+            Hairline()
+            SettingRow(
+                icon = Icons.Outlined.Palette,
+                title = stringResource(R.string.tab_bar_style),
+                value = tabBarStyleSummary(TabBarStylePolicy.metroGlyph, TabBarStylePolicy.accent),
+                onClick = { pickTabStyle = true }
             )
         }
         CardSurface {
@@ -145,6 +158,7 @@ import com.yll682.houche.ui.components.*
     val iconColor = when (icon) {
         Icons.Outlined.LocationCity -> Color(0xFF54A5DB)
         Icons.Outlined.CleaningServices -> Color(0xFF9B73DB)
+        Icons.Outlined.Palette -> Color(0xFF4F8FF0)
         else -> Color(0xFF65B76C)
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).clickable(onClick = onClick).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -188,6 +202,131 @@ import com.yll682.houche.ui.components.*
                 }
             }
             Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable private fun tabBarStyleSummary(glyph: MetroTabGlyph, accent: TabBarAccent): String {
+    val glyphText = stringResource(
+        if (glyph == MetroTabGlyph.OUTLINED) R.string.tab_bar_summary_outlined
+        else R.string.tab_bar_summary_filled
+    )
+    val accentText = stringResource(
+        if (accent == TabBarAccent.SUBTLE) R.string.tab_bar_summary_subtle
+        else R.string.tab_bar_summary_mono
+    )
+    return "$glyphText · $accentText"
+}
+
+/** 「底栏图标样式」选择面板：实时预览当前组合，点选立即生效且不自动关闭。 */
+@Composable private fun TabBarStyleSheet(dismiss: () -> Unit) {
+    val glyph = TabBarStylePolicy.metroGlyph
+    val accent = TabBarStylePolicy.accent
+    val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val colors = MaterialTheme.colorScheme
+
+    TelegramSheet(dismiss = dismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Text(stringResource(R.string.tab_bar_style_title), style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.height(12.dp))
+
+            // 实时预览条：左看地铁未选中 → 选中，右看四枚选中态整体协调度。
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.dp))
+                    .background(colors.surfaceVariant)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(26.dp)) {
+                        MetroTabIcon(selected = false, glyph = glyph, accent = accent, color = colors.onSurfaceVariant, darkTheme = darkTheme)
+                    }
+                    Text("→", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Box(Modifier.size(26.dp)) {
+                        MetroTabIcon(selected = true, glyph = glyph, accent = accent, color = colors.primary, darkTheme = darkTheme)
+                    }
+                }
+                Row(
+                    Modifier
+                        .clip(Capsule)
+                        .background(colors.primary.copy(alpha = 0.11f))
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(Modifier.size(22.dp)) { BusTabFilledIcon(accent = accent, color = colors.primary, darkTheme = darkTheme) }
+                    Box(Modifier.size(22.dp)) { MetroTabIcon(selected = true, glyph = glyph, accent = accent, color = colors.primary, darkTheme = darkTheme) }
+                    Box(Modifier.size(22.dp)) { FavoritesTabFilledIcon(accent = accent, color = colors.primary, darkTheme = darkTheme) }
+                    Box(Modifier.size(22.dp)) { SettingsTabFilledIcon(accent = accent, color = colors.primary, darkTheme = darkTheme) }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Text(
+                stringResource(R.string.tab_bar_metro_section),
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.primary
+            )
+            Spacer(Modifier.height(4.dp))
+            TabStyleOptionRow(
+                title = stringResource(R.string.tab_bar_metro_outlined),
+                subtitle = stringResource(R.string.tab_bar_metro_outlined_desc),
+                selected = glyph == MetroTabGlyph.OUTLINED,
+                onClick = { TabBarStylePolicy.setMetroGlyph(MetroTabGlyph.OUTLINED) }
+            )
+            Hairline()
+            TabStyleOptionRow(
+                title = stringResource(R.string.tab_bar_metro_filled),
+                subtitle = stringResource(R.string.tab_bar_metro_filled_desc),
+                selected = glyph == MetroTabGlyph.FILLED,
+                onClick = { TabBarStylePolicy.setMetroGlyph(MetroTabGlyph.FILLED) }
+            )
+
+            Spacer(Modifier.height(12.dp))
+            Text(
+                stringResource(R.string.tab_bar_accent_section),
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.primary
+            )
+            Spacer(Modifier.height(4.dp))
+            TabStyleOptionRow(
+                title = stringResource(R.string.tab_bar_accent_subtle),
+                subtitle = stringResource(R.string.tab_bar_accent_subtle_desc),
+                selected = accent == TabBarAccent.SUBTLE,
+                onClick = { TabBarStylePolicy.setAccent(TabBarAccent.SUBTLE) }
+            )
+            Hairline()
+            TabStyleOptionRow(
+                title = stringResource(R.string.tab_bar_accent_mono),
+                subtitle = stringResource(R.string.tab_bar_accent_mono_desc),
+                selected = accent == TabBarAccent.MONO,
+                onClick = { TabBarStylePolicy.setAccent(TabBarAccent.MONO) }
+            )
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+@Composable private fun TabStyleOptionRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(onClick = onClick).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (selected) {
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Outlined.Check, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }
