@@ -92,25 +92,28 @@ class HomeTabNavigationTest {
         compose.onNode(hasText("地铁") and isSelected()).assertIsDisplayed()
     }
 
-    @Test fun systemBackFromEachNonBusTabReturnsToBusAndRetainsHomeStore() {
+    /**
+     * 返回键不再拦：2.7.7 起，在地铁/收藏/设置页按返回键是直接退出 App，
+     * 不再先退回公交 Tab。这条断言按新语义写，老的「返回公交 Tab」断言已作废。
+     */
+    @Test fun systemBackFromAnyTabFinishesActivityWithoutReturningToBus() {
         ready()
         val navigation = navigation()
         tab("地铁").performClick()
         awaitMetro("首次进地铁应创建 VM") { metro() != null }
         val models = compose.activity.viewModelStore.keys().associateWith { compose.activity.viewModelStore[it] }
-        listOf("地铁", "收藏", "设置").forEach { label ->
+        listOf("地铁" to HomeTab.METRO, "收藏" to HomeTab.FAVORITES, "设置" to HomeTab.SETTINGS).forEach { (label, segment) ->
             if (label != "地铁") tab(label).performClick()
             tab(label).assertIsSelected()
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
             compose.waitForIdle()
-            tab("公交").assertIsSelected()
             compose.runOnIdle {
-                assertEquals("$label 返回公交 Tab", HomeTab.BUS, navigation.segment)
+                assertEquals("$label 按返回键不切 Tab", segment, navigation.segment)
+                assertTrue("$label 按返回键应退出 Activity", compose.activity.isFinishing)
                 assertEquals(models.keys, compose.activity.viewModelStore.keys())
                 models.forEach { (key, model) ->
                     assertSame("$label 返回后保留 $key", model, compose.activity.viewModelStore[key])
                 }
-                assertFalse("Tab 返回不退出 Activity", compose.activity.isFinishing)
             }
         }
     }
