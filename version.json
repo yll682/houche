@@ -1,10 +1,10 @@
 {
-  "versionName": "2.7.8",
-  "versionCode": 48,
+  "versionName": "2.7.9",
+  "versionCode": 49,
   "released": "2026-12-13",
-  "notes": "底栏地铁图标换成厦门地铁官方徽标。",
+  "notes": "新增「底栏图标样式」设置：地铁图标可切空心描边/实心剪影，选中配色可切克制点缀/单色蓝。",
   "downloads": {
-    "github": "https://github.com/yll682/houche/releases/download/v2.7.8/houche-v2.7.8.apk",
-    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.8/houche-v2.7.8.apk"
+    "github": "https://github.com/yll682/houche/releases/download/v2.7.9/houche-v2.7.9.apk",
+    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.9/houche-v2.7.9.apk"
   }
 }
