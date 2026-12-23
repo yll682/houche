@@ -1,10 +1,10 @@
 {
-  "versionName": "2.7.9",
-  "versionCode": 49,
-  "released": "2026-12-13",
-  "notes": "新增「底栏图标样式」设置：地铁图标可切空心描边/实心剪影，选中配色可切克制点缀/单色蓝。",
+  "versionName": "2.7.10",
+  "versionCode": 50,
+  "released": "2026-12-23",
+  "notes": "统一底栏地铁图标在选中/未选中、空心/实心各状态下的实际渲染外框尺寸与居中基准。",
   "downloads": {
-    "github": "https://github.com/yll682/houche/releases/download/v2.7.9/houche-v2.7.9.apk",
-    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.9/houche-v2.7.9.apk"
+    "github": "https://github.com/yll682/houche/releases/download/v2.7.10/houche-v2.7.10.apk",
+    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.10/houche-v2.7.10.apk"
   }
 }

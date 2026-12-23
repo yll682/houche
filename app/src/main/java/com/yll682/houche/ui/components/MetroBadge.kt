@@ -48,6 +48,43 @@ private const val METRO_LAMBDA_PATH = """
 private val MetroMPath: Path by lazy { PathParser().parsePathString(METRO_M_PATH).toPath() }
 private val MetroLambdaPath: Path by lazy { PathParser().parsePathString(METRO_LAMBDA_PATH).toPath() }
 
+// MetroMPath 原始几何边界（74..438 × 111..401），用于统一各状态外框尺寸与居中基准。
+internal const val METRO_PATH_WIDTH = 364f
+internal const val METRO_PATH_HEIGHT = 290f
+internal const val METRO_PATH_CENTER_X = 256f
+internal const val METRO_PATH_CENTER_Y = 256f
+internal const val METRO_OUTLINE_STROKE_WIDTH = 24f
+private const val METRO_TARGET_VB_WIDTH = 440f
+private const val METRO_TARGET_VB_HEIGHT = 396f
+
+internal data class MetroTabViewport(
+    val left: Float,
+    val top: Float,
+    val width: Float,
+    val height: Float
+)
+
+/**
+ * 统一底栏地铁图标在未选中/选中、空心/实心各状态下的实际渲染外框尺寸：
+ * - 实心路径（选中态或未选中实心剪影）共用 440×396 视口；
+ * - 未选中空心描边会向路径外侧扩展半个描边宽度，等比放大视口以抵消外扩。
+ */
+internal fun metroTabViewport(selected: Boolean, glyph: MetroTabGlyph): MetroTabViewport {
+    val strokeCompensation = if (!selected && glyph == MetroTabGlyph.OUTLINED) {
+        (METRO_PATH_WIDTH + METRO_OUTLINE_STROKE_WIDTH) / METRO_PATH_WIDTH
+    } else {
+        1f
+    }
+    val vbWidth = METRO_TARGET_VB_WIDTH * strokeCompensation
+    val vbHeight = METRO_TARGET_VB_HEIGHT * strokeCompensation
+    return MetroTabViewport(
+        left = METRO_PATH_CENTER_X - vbWidth / 2f,
+        top = METRO_PATH_CENTER_Y - vbHeight / 2f,
+        width = vbWidth,
+        height = vbHeight
+    )
+}
+
 // 厦门地铁品牌红（浅色 / 深色微调以保证对比度）。
 private val MetroLambdaRedLight = Color(0xFFD70A30)
 private val MetroLambdaRedDark = Color(0xFFF0445A)
@@ -78,19 +115,16 @@ internal fun MetroTabIcon(
     modifier: Modifier = Modifier
 ) {
     val lambdaRed = if (darkTheme) MetroLambdaRedDark else MetroLambdaRedLight
-    val vbLeft = if (glyph == MetroTabGlyph.OUTLINED) 42f else 36f
-    val vbTop = if (glyph == MetroTabGlyph.OUTLINED) 64f else 58f
-    val vbWidth = if (glyph == MetroTabGlyph.OUTLINED) 428f else 440f
-    val vbHeight = if (glyph == MetroTabGlyph.OUTLINED) 384f else 396f
+    val viewport = metroTabViewport(selected = selected, glyph = glyph)
 
     Canvas(
         modifier = modifier
             .fillMaxSize()
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     ) {
-        val scale = min(size.width / vbWidth, size.height / vbHeight)
-        val dx = (size.width - vbWidth * scale) / 2f - vbLeft * scale
-        val dy = (size.height - vbHeight * scale) / 2f - vbTop * scale
+        val scale = min(size.width / viewport.width, size.height / viewport.height)
+        val dx = (size.width - viewport.width * scale) / 2f - viewport.left * scale
+        val dy = (size.height - viewport.height * scale) / 2f - viewport.top * scale
 
         withTransform({
             translate(left = dx, top = dy)
@@ -99,7 +133,7 @@ internal fun MetroTabIcon(
             if (!selected) {
                 when (glyph) {
                     MetroTabGlyph.OUTLINED -> {
-                        val stroke = Stroke(width = 24f, join = StrokeJoin.Round)
+                        val stroke = Stroke(width = METRO_OUTLINE_STROKE_WIDTH, join = StrokeJoin.Round)
                         drawPath(MetroMPath, color = color, style = stroke)
                         drawPath(MetroLambdaPath, color = Color.Black, style = Fill, blendMode = BlendMode.Clear)
                         drawPath(MetroLambdaPath, color = Color.Black, style = stroke, blendMode = BlendMode.Clear)

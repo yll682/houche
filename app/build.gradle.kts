@@ -20,8 +20,8 @@ android {
         applicationId = "com.yll682.houche"
         minSdk = 26
         targetSdk = 35
-        versionCode = 49
-        versionName = "2.7.9"
+        versionCode = 50
+        versionName = "2.7.10"
         resourceConfigurations += listOf("zh", "en")
     }
 
