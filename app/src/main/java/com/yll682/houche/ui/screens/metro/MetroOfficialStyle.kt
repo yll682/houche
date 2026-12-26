@@ -251,7 +251,9 @@ private fun official(
     color: Color,
     lineHeight: TextUnit = size * 1.4f,
     weight: FontWeight = FontWeight.Normal,
-    spaced: Boolean = false
+    spaced: Boolean = false,
+    tabularNums: Boolean = false,
+    letterSpacing: TextUnit = if (spaced) 0.2.sp else 0.sp
 ) = TextStyle(
     color = color,
     fontSize = size,
@@ -259,7 +261,8 @@ private fun official(
     fontWeight = weight,
     platformStyle = PlatformTextStyle(includeFontPadding = false),
     lineHeightStyle = officialLineHeightStyle,
-    letterSpacing = if (spaced) 0.2.sp else 0.sp
+    letterSpacing = letterSpacing,
+    fontFeatureSettings = if (tabularNums) "tnum" else null
 )
 
 /**
@@ -294,13 +297,13 @@ internal class OfficialTypography(palette: OfficialPalette) {
     val RefreshLabel = official(14.sp, palette.SubInk, 20.sp)
 
     /** ETA 大数字 20sp，Regular 不加粗；行高取 20sp 让下方的「第N班预计到达」贴住实测位置。 */
-    val EtaNumber = official(28.sp, palette.EtaNumber, 34.sp, FontWeight.Medium)
+    val EtaNumber = official(28.sp, palette.EtaNumber, 34.sp, FontWeight.Medium, tabularNums = true, letterSpacing = (-0.3).sp)
 
     /** ETA「分钟」，与数字同基线。 */
     val EtaUnit = official(14.sp, palette.EtaNumber, 22.sp)
 
     /** ETA「第N班预计到达」11.5sp。 */
-    val EtaLabel = official(13.sp, palette.EtaLabel, 18.sp)
+    val EtaLabel = official(13.sp, palette.EtaLabel, 18.sp, tabularNums = true)
 
     /** 竖排站名 14.3sp / 行距 61px＝20.3dp。 */
     val StripeName = official(14.3.sp, palette.SubInk, 20.3.sp)
@@ -311,7 +314,7 @@ internal class OfficialTypography(palette: OfficialPalette) {
     /**
      * 车标下方「第N班」11.5sp。
      */
-    val TrainLabel = official(11.5.sp, palette.TrainLabel, 15.sp)
+    val TrainLabel = official(11.5.sp, palette.TrainLabel, 15.sp, tabularNums = true)
 
     /**
      * 选中列车的「第N班」：同字号同位置，字重加粗并改成主文字色。
@@ -320,14 +323,14 @@ internal class OfficialTypography(palette: OfficialPalette) {
      * 两处一起看才有一眼就选中的效果；颜色用 [OfficialPalette.Ink]（浅色近黑、深色纯白），
      * 不用品牌蓝：11.5sp 小字压在 #298ACF 上只有 3.7:1，达不到 4.5:1。
      */
-    val TrainLabelSelected = official(11.5.sp, palette.Ink, 15.sp, FontWeight.SemiBold)
+    val TrainLabelSelected = official(11.5.sp, palette.Ink, 15.sp, FontWeight.SemiBold, tabularNums = true)
 
     /**
      * 车标下方「已过」：与「第N班」**同字号同位置**，只把颜色换成次要文字色 [OfficialPalette.SubInk]
      * （浅色 `#666` 5.74:1、深色 `#9AA3AE` 6.5:1，都过 4.5:1）。不用错误红——过站是正常运营状态，
      * 不是故障。
      */
-    val TrainLabelPassed = official(11.5.sp, palette.SubInk, 15.sp)
+    val TrainLabelPassed = official(11.5.sp, palette.SubInk, 15.sp, tabularNums = true)
 
     /** 免责说明 13.3sp / 行高 20.3dp，珊瑚红居中。 */
     val Disclaimer = official(13.3.sp, palette.Disclaimer, 20.3.sp)
@@ -336,7 +339,7 @@ internal class OfficialTypography(palette: OfficialPalette) {
     val SectionLabel = official(14.sp, palette.TabIndicator, 20.sp)
 
     /** 站序列表的次要信息。 */
-    val MetaLabel = official(13.sp, palette.SubInk, 18.sp)
+    val MetaLabel = official(13.sp, palette.SubInk, 18.sp, tabularNums = true)
 
     /** 站序列表的站名。 */
     val StopName = official(16.sp, palette.Ink, 24.sp)

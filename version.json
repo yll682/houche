@@ -1,10 +1,10 @@
 {
-  "versionName": "2.7.10",
-  "versionCode": 50,
-  "released": "2026-12-23",
-  "notes": "统一底栏地铁图标在选中/未选中、空心/实心各状态下的实际渲染外框尺寸与居中基准。",
+  "versionName": "2.7.11",
+  "versionCode": 51,
+  "released": "2026-12-26",
+  "notes": "排版细节优化：动态数字与时刻表全面启用等宽数字防跳动、修复地铁占位文案行高碰撞、优化分组标题亲密性与底栏小字字重、完善数值单位不换行与长文本省略保护。",
   "downloads": {
-    "github": "https://github.com/yll682/houche/releases/download/v2.7.10/houche-v2.7.10.apk",
-    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.10/houche-v2.7.10.apk"
+    "github": "https://github.com/yll682/houche/releases/download/v2.7.11/houche-v2.7.11.apk",
+    "cnb": "https://cnb.cool/yll682/houche/-/releases/download/v2.7.11/houche-v2.7.11.apk"
   }
 }

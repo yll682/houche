@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yll682.houche.R
 import com.yll682.houche.core.Route
@@ -48,7 +49,7 @@ import com.yll682.houche.ui.theme.Capsule
                         LineBadge(route.name)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.to, route.to), style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                            Text(stringResource(R.string.to, route.to), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(
                                 stringResource(R.string.service_times, route.first.ifBlank { stringResource(R.string.no_time) }, route.last.ifBlank { stringResource(R.string.no_time) }),
                                 style = MaterialTheme.typography.bodySmall,
@@ -137,7 +138,7 @@ import com.yll682.houche.ui.theme.Capsule
                                         Box(contentAlignment = Alignment.Center) {
                                             Text(
                                                 departure.time,
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"),
                                                 color = if (highlight) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                                                 textAlign = TextAlign.Center
                                             )

@@ -149,7 +149,7 @@ fun TelegramNavigation(selected: Int, select: (Int)->Unit, tabs: List<HomeTabSpe
                     Column(Modifier.weight(1f).heightIn(min=48.dp).selectable(active,interactionSource=remember { androidx.compose.foundation.interaction.MutableInteractionSource() },indication=null,role=Role.Tab,onClick={latestSelect.value(index)})
                         .padding(vertical=4.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                         NavigationGlyph(spec,p,color)
-                        Text(spec.label,style=MaterialTheme.typography.labelSmall.copy(fontSize=11.sp,fontWeight=if(active)FontWeight.ExtraBold else FontWeight.Bold),color=color)
+                        Text(spec.label,style=MaterialTheme.typography.labelSmall.copy(fontWeight=if(active)FontWeight.SemiBold else FontWeight.Medium),color=color)
                     }
                 }
             }

@@ -145,8 +145,8 @@ import com.yll682.houche.ui.theme.*
             androidx.compose.foundation.layout.FlowRow(
                 Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(stringResource(R.string.first_time, route.first.ifBlank { stringResource(R.string.no_time) }), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(stringResource(R.string.last_time, route.last.ifBlank { stringResource(R.string.no_time) }), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.first_time, route.first.ifBlank { stringResource(R.string.no_time) }), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.last_time, route.last.ifBlank { stringResource(R.string.no_time) }), style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (route.showTimetable) {
                 IconButton({ timetable(route) }, Modifier.size(40.dp).touch(stringResource(R.string.timetable)), enabled = !loading) {
@@ -180,7 +180,7 @@ import com.yll682.houche.ui.theme.*
                     val (hero, sub) = arrivalParts(arrival)
                     Row {
                         Text(hero, Modifier.alignByBaseline(), style = MaterialTheme.typography.headlineLarge, color = arrivalColor(arrival), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (sub != null) Text(sub, Modifier.padding(start = 10.dp).alignByBaseline(), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (sub != null) Text(sub, Modifier.padding(start = 10.dp).alignByBaseline(), style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 } else {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

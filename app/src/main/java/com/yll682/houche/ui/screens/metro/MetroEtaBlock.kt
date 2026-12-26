@@ -100,7 +100,7 @@ internal fun MetroEtaBlock(
                     style = type.EtaLabel.copy(
                         color = palette.TabIndicator,
                         fontSize = 16.sp,
-                        lineHeight = 16.sp
+                        lineHeight = 22.sp
                     ),
                     textAlign = TextAlign.Center,
                     maxLines = 2

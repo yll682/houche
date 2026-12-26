@@ -87,7 +87,7 @@ import com.yll682.houche.ui.theme.Capsule
                                 ) {
                                     Box(Modifier.size(10.dp).clip(Capsule).background(Color(android.graphics.Color.parseColor(calling.line.color))))
                                     Spacer(Modifier.width(10.dp))
-                                    Text(calling.line.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                    Text(calling.line.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Text(stringResource(R.string.to, calling.line.to), style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     Icon(Icons.Outlined.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.outline)

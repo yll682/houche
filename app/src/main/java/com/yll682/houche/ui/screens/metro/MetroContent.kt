@@ -217,7 +217,7 @@ private fun MetroStationSheet(
             if (times.first.isNotBlank() && times.last.isNotBlank()) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Schedule, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text(stringResource(R.string.service_times, times.first, times.last), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(R.string.service_times, times.first, times.last), style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
                 }
             }
             // 所选列车到本站：推算值，带「推算」口径；已过/推不出来都给中性说法。

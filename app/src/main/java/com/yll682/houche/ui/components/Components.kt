@@ -172,10 +172,10 @@ private fun arrivalLike(text: String) = text.contains("到站") || text.contains
     val (primary, secondary) = arrivalParts(arrival)
     val color = arrivalColor(arrival)
     Column(horizontalAlignment = Alignment.End) {
-        TelegramText(primary, style = if (large) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleMedium,
+        TelegramText(primary, style = (if (large) MaterialTheme.typography.headlineLarge else MaterialTheme.typography.titleMedium).copy(fontFeatureSettings = "tnum"),
             color = color, duration = if (primary.any(Char::isDigit)) 150 else 320, amplitude = if (primary.any(Char::isDigit)) 1f else .3f)
         secondary?.let {
-            TelegramText(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TelegramText(it, style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -278,11 +278,11 @@ private fun arrivalLike(text: String) = text.contains("到站") || text.contains
 @Composable fun SectionHeader(title: String, count: Int? = null, suffix: String? = null) {
     // 计数紧跟标题，避免右侧孤立的数字看起来像另一个条目。
     val base = if (count == null) title else stringResource(R.string.group_count, title, count)
-    val text = if (suffix.isNullOrBlank()) base else "$base  $suffix"
+    val text = if (suffix.isNullOrBlank()) base else "$base · $suffix"
     Text(
         text,
-        Modifier.fillMaxWidth(),
-        style = MaterialTheme.typography.bodyMedium,
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.primary
     )
 }
